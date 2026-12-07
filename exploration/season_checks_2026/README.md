@@ -25,6 +25,7 @@ for example `uv run --no-project -q --with pandas --with shapely python -I <scri
 | `rain.csv` | WFP subnational CHIRPS on HDX (`eth-rainfall-subnational`, `eth-rainfall-subnat-full.csv`) |
 | `ndvi.csv` | WFP subnational NDVI on HDX (`eth-ndvi-subnational`); used only by `ond_all_zones.py` |
 | `fao_asi_s1.csv` | FAO GIEWS ASIS: `https://www.fao.org/giews/earthobservation/asis/data/country/ETH/MAP_ASI/DATA/ASI_Dekad_Season1_data.csv` |
+| `asap_units_gaul2.csv` | attribute table (no geometry) of the Ethiopia units in JRC ASAP's `gaul2_asap_v06.zip` (`https://agricultural-production-hotspots.ec.europa.eu/files/gaul2_asap_v06.zip`): cropland and rangeland km² per unit, the weights for the biomass time series |
 | `asi_annual_s1.csv` | same folder, `ASI_AnnualSummary_Season1_data.csv`. Used only for FAO's regional weights: its national row is a fixed weighted mean of the regions (cropland shares), so the JJAS time series weights the regions the same way |
 | `cod/eth_admin1.geojson`, `cod/eth_admin2.geojson` | COD-AB Ethiopia on HDX (`cod-ab-eth`, 2025 boundaries) |
 
