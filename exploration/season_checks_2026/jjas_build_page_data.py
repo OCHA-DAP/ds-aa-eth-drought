@@ -112,10 +112,11 @@ else:
 s5 = pd.read_csv(Path(__file__).resolve().parents[2] / "exports" / "seas5_jjas_perzone.csv")
 p2u = {z["pcode"]: z["unit"] for z in zones}
 s5["unit"] = s5.pcode.map(p2u)  # several framework zones in one ASAP unit: mean of their totals
-seas5 = {}
+seas5, s5_counts = {}, {}
 for im in (4, 5):
     w = s5[s5.issued_month == im].pivot_table(index="unit", columns="year", values="seasonal_total_mm")
     seas5[im] = rp_table(w, 1997, pct=True, clim=list(range(1997, YEAR)))
+    s5_counts[im] = yearly_counts(w, 1997, JJAS_UNITS)
 print("framework zones", len(zones), "mapped to units", len(JJAS_UNITS),
       "unmapped", [z["name"] for z in zones if not z["unit"]])
 
@@ -228,7 +229,7 @@ out = dict(
     chirps=chirps,
     asi=dict(rows=asi, date=str(latest.date()), prev_date=str(prev.date())),
     counts=dict(rain=yearly_counts(JJ_WIDE, 1989, JJAS_UNITS), fpar_range=yearly_counts(FR_WIDE, 2001, JJAS_UNITS),
-                fpar_crop=yearly_counts(FC_WIDE, 2001, JJAS_UNITS),
+                fpar_crop=yearly_counts(FC_WIDE, 2001, JJAS_UNITS), seas5_apr=s5_counts[4], seas5_may=s5_counts[5],
                 **({"era5": yearly_counts(E5_WIDE, 1981, JJAS_UNITS)} if E5_WIDE is not None else {})),
 )
 Path(sys.argv[3]).write_text(json.dumps(out, separators=(",", ":")))

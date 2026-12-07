@@ -79,15 +79,15 @@
 <body>
 <main>
   <h1>Ethiopia: rainfall and vegetation in the JJAS 2026 season</h1>
-  <p class="sub">June–September 2026, all observed. CHIRPS final for all four months; JRC ASAP rain and vegetation; FAO crop stress index to 21–30 November. Updated 7 December 2026.</p>
+  <p class="sub">June–September 2026. Observed: CHIRPS final for all four months, ERA5, JRC ASAP rain and vegetation, FAO crop stress index to 21–30 November. Forecast: the SEAS5 forecasts issued in April and May that the trigger used. Updated 7 December 2026.</p>
 
   <p id="summary"></p>
   <div class="tiles" id="tiles"></div>
 
   <h2>Return periods by zone, one map per dataset</h2>
-  <p class="sub">Each map ranks 2026 against that dataset's own record for each zone. The darkest red marks zones where 2026 is the driest or lowest in the record. Black outline: the 83 JJAS framework zones. Grey hatching: June–September brings under 20% of annual rain (1991–2020), so it is not a main rainy season there. Hover a zone for values.</p>
+  <p class="sub">Each map ranks 2026 against that dataset's own record for each zone. Zones where 2026 is the driest or lowest in the record have their own class (see key). Black outline: the 83 JJAS framework zones. Grey hatching: June–September brings under 20% of annual rain (1991–2020), so it is not a main rainy season there. Hover a zone for values.</p>
   <div class="mapgrid" id="mapgrid"></div>
-  <p class="cap">Return period = how often a season this dry (red) or this wet (blue) occurs, from the zone's own record. For biomass, red is low and blue is high; for crop stress, red is more stress. White: no data for that zone. The boundaries and names shown and the designations used on these maps do not imply official endorsement or acceptance by the United Nations.</p>
+  <p class="cap">Return period = how often a season this dry (red) or this wet (blue) occurs, from the zone's own record. For biomass, red is low and blue is high; for crop stress, red is more stress. Zones with no data are shaded as in the key. The boundaries and names shown and the designations used on these maps do not imply official endorsement or acceptance by the United Nations.</p>
 
   <h2>June–September rainfall in the JJAS zones, 1981–2026</h2>
   <div class="card">
@@ -104,7 +104,7 @@
   <h2>JJAS framework zones</h2>
   <div class="card">
     <div class="scroll"><table id="zt"></table></div>
-    <p class="cap">Zones as in the framework list (2021 boundaries). CHIRPS rain and biomass from JRC ASAP units of the same names; ERA5 over the same units; SEAS5 per framework zone as in the trigger's record. Rows sorted from driest CHIRPS rain, then by percentage of average.</p>
+    <p class="cap">Zones as in the framework list (2021 boundaries). CHIRPS rain and biomass from JRC ASAP units of the same names; SEAS5 per framework zone as in the trigger's record. ERA5 is on the map only, since its zone pattern is unreliable (see Method). Rows sorted from driest CHIRPS rain, then by percentage of average.</p>
   </div>
 
   <h2>FAO Agricultural Stress Index, main-season crops</h2>
@@ -119,15 +119,15 @@
       <li><b>Return periods:</b> Weibull, (n + 1) / rank. Ranked from the driest when the 2026 value is at or below the median, otherwise from the wettest. When 2026 is the lowest value in the record, the page says "driest of N years" instead of a return period, since the record cannot show how rare it is.</li>
       <li><b>Rain map and zone table:</b> JRC ASAP dekadal rainfall (CHIRPS) on the rangeland mask, summed over the 12 June–September dekads per unit and ranked against 1989–2025. Percentages are against 1991–2020. The exact rank depends on the copy of CHIRPS: on the 67 zones that are also in WFP's dataset, ASAP's series has 39 at their lowest since 1989 and WFP's has 20, while the counts at 1-in-5 dry or rarer are about the same (62 and 60). The median year since 1989 and the previous high count each rank that year within the same 1989–2026 record.</li>
       <li><b>Biomass:</b> JRC ASAP FPAR z-score (MODIS), averaged over the six August–September dekads and ranked against 2001–2025. Cropland uses the year-round crop mask. Using 21–30 September alone gives <span id="bioalt"></span> instead. JRC normalises FPAR against the full record, so a long-term greening trend in a zone pushes its 2026 z-score up.</li>
-      <li><b>ERA5 map:</b> ERA5 monthly reanalysis from the team's blob, June–September total over each ASAP unit (built from the 2025 zones that map to it), regridded to 0.05° before averaging and ranked against 1981–2025. ERA5's driest seasons over these zones are mostly recent years, in line with ERA5 running dry over Africa lately, so its record count is probably too high.</li>
-      <li><b>SEAS5 maps:</b> June–September totals per framework zone from the ensemble-mean forecasts issued 1 April and 1 May, as recorded for the trigger (<code>exports/seas5_jjas_perzone.csv</code>), ranked against the 1997–2025 forecasts. The trigger counts zones at 1-in-5 dry or rarer and fires at 35 in either month.</li>
-      <li><b>Record class:</b> 2026 is rank 1 of n in that dataset's record (n includes 2026). Records differ in length (CHIRPS 38 years, ERA5 46, SEAS5 30, biomass 26), so a record in a short series is less rare than one in a long series.</li>
+      <li><b>ERA5 map:</b> ERA5 monthly reanalysis from the team's blob, June–September total over each ASAP unit (built from the 2025 zones that map to it), regridded to 0.05° before averaging and ranked against 1981–2025. Per zone, ERA5's percentage of average has run about 7 points below CHIRPS's in 2021–2025 (no gap in 1989–2020), and 9 points below in 2026. Raising 2026 by each zone's 2021–2025 gap leaves about 50–55 zones at a record instead of 70. Across zones, ERA5's 2026 percentage of average agrees only loosely with CHIRPS's (r = 0.43): ERA5 has 21 zones under 40% of average, CHIRPS has 3. Read the ERA5 map for the overall picture, not for single zones. The ERA5 row in the product table is June–August from the 0.5° grids.</li>
+      <li><b>SEAS5 maps:</b> June–September totals per framework zone from the ensemble-mean forecasts issued 1 April and 1 May, as recorded for the trigger (<code>exports/seas5_jjas_perzone.csv</code>), ranked against the 1997–2025 forecasts (30 years with 2026). Rank 1 gives the same 38 (April) and 14 (May) zones as the trigger's record. The trigger counts zones at 1-in-5 dry or rarer and fires at 35 in either month.</li>
+      <li><b>Record class:</b> 2026 is rank 1 of n in that dataset's record (n includes 2026). The record counts change more with the copy of the data than with record length: about twofold between the two copies of CHIRPS, and 70 against about 50–55 for ERA5 (see the rain and ERA5 notes). The counts at 1-in-5 or rarer move much less, so the map headers lead with them. Records also differ in length (CHIRPS 38 years, ERA5 46, SEAS5 30, biomass 26, crop stress 43), so a record in a short series is less rare.</li>
       <li><b>Bar chart:</b> CHIRPS dekadal rain per zone from WFP's subnational dataset on HDX, averaged over the WFP units that carry JJAS framework zone codes, weighted by each unit's area. WFP's units use older zone boundaries.</li>
       <li><b>Other products:</b> 0.5° monthly grids from the team's precipitation intercomparison (ds-precip-intercomparison), over the <span id="ncells"></span> grid cells whose centres fall in the JJAS zones, weighted by area. September is not in those grids yet for most products, and GPCC Monitoring ends in July. CHIRPS v2 and v3 share most of their station input, so they do not confirm each other. ERA5's driest June–August seasons over these zones are mostly recent years (2026, 2023, 2021), in line with ERA5 running dry over Africa lately. IMERG Late is left out: over these zones it has run 11–42% wetter than IMERG Final each June–August since 2022 (3% on average before), so it cannot rank 2026 against its own record. GPCC has a gauge in <span id="gauges"></span> of the cells. The CPC gauge analysis is left out because its record over Ethiopia is erratic.</li>
-      <li><b>Framework context:</b> the JJAS window triggers on SEAS5 forecasts issued in April or May; this page shows what was observed. The framework notebooks also track how many of the 83 zones have observed rain at 1-in-5 dry or rarer (with ERA5, highlighted at 50 zones). That column is for monitoring and is not part of the trigger.</li>
+      <li><b>Framework context:</b> the JJAS window triggers on SEAS5 forecasts issued in April or May. The two forecast maps show those forecasts; the other maps show what was observed. The framework notebooks also track how many of the 83 zones have observed rain at 1-in-5 dry or rarer (with ERA5, highlighted at 50 zones). That column is for monitoring and is not part of the trigger.</li>
       <li><b>Hatching:</b> JJAS share of 1991–2020 annual rain from JRC ASAP dekadal rainfall per unit. Guji (<span id="shG"></span>%) is the framework zone below the 20% line. In the southern zones (Alle, Konso, Gamo, South Omo and others) June–September is a secondary season, 21–38% of annual rain.</li>
       <li><b>Maps:</b> ASAP units (GAUL) joined by name to the 2025 COD zones. Zones created after the GAUL boundaries take their parent unit's values. The 2025 boundaries' Areas 1, 2 and 3 take the values of the Tigray units they lie in (Western, North Western and Southern). Mahi /Zone 6 in Afar has no matching unit.</li>
-      <li><b>FAO ASI:</b> GIEWS ASIS country data, season 1 (main season) cropland, region level, dekad 21–30 November. On the map, the four regions created from the former SNNPR (Central Ethiopia, South Ethiopia, Sidama, South West Ethiopia) all show SNNPR's value, and Areas 1–3 show Tigray's.</li>
+      <li><b>FAO ASI:</b> GIEWS ASIS country data, season 1 (main season) cropland, region level, dekad 21–30 November. On the map, the four regions created from the former SNNPR (Central Ethiopia, South Ethiopia, Sidama, South West Ethiopia) all show SNNPR's value, and Areas 1–3 show Tigray's. FAO has no values for Somali, Harari, Dire Dawa or Addis Ababa.</li>
     </ul>
   </details>
 </main>
@@ -157,7 +157,8 @@ const LEGEND_ORDER = ['d4', 'd3', 'd2', 'd1', 'n0', 'w1', 'w2', 'w3', 'w4'];
 // rec = {rp, n}; rank 1 (rp = n + 1) is written as "driest/wettest of n years"
 // kind: 'rain' (dry/wet), 'bio' (low/high) or 'asi' (crop stress; the positive side is more stress)
 const WORDS = {rain: ['driest', 'wettest', 'dry', 'wet'], bio: ['lowest', 'highest', 'low', 'high'],
-               asi: ['most stressed', 'least stressed', 'stressed', 'low stress']};
+               asi: ['most stressed', 'least stressed', 'stressed', 'low stress'],
+               fc: ['driest forecast', 'wettest forecast', 'dry', 'wet']};
 const rpText = (rec, kind) => {
   if (!rec) return 'no data';
   if (kind === 'asi' && rec.v === 0) return 'no stress';
@@ -224,26 +225,38 @@ const ASIR = Object.fromEntries(D.asi.rows.map(r => [r.region, {rp: r.rp, n: r.n
 const byUnit = tab => f => tab[f.properties.unit];
 const pct = (r, what) => `${r.v.toFixed(0)}% of ${what}`;
 const MAPS = [
-  {title: 'Rain, CHIRPS', sub: 'June–September total, JRC ASAP. Ranked 1989–2026', get: byUnit(D.asap.rain), tab: D.asap.rain, val: r => pct(r, 'the 1991–2020 average')},
-  {title: 'Rain, ERA5', sub: 'June–September total, reanalysis; runs dry over Africa in recent years. Ranked 1981–2026', get: byUnit(D.asap.era5), tab: D.asap.era5, val: r => pct(r, 'the 1991–2020 average')},
-  {title: 'Forecast, SEAS5 issued 1 April', sub: 'June–September total, as used by the trigger. Ranked 1997–2026', get: byUnit(D.asap.seas5_apr), tab: D.asap.seas5_apr, val: r => pct(r, 'the 1997–2025 forecast average')},
-  {title: 'Forecast, SEAS5 issued 1 May', sub: 'June–September total, as used by the trigger. Ranked 1997–2026', get: byUnit(D.asap.seas5_may), tab: D.asap.seas5_may, val: r => pct(r, 'the 1997–2025 forecast average')},
-  {title: 'Biomass, rangeland', sub: 'FPAR z-score, August–September mean. Ranked 2001–2026', get: byUnit(D.asap.fpar_range), tab: D.asap.fpar_range, val: r => `z = ${r.v.toFixed(2)}`, kind: 'bio'},
-  {title: 'Biomass, cropland', sub: 'FPAR z-score, August–September mean. Ranked 2001–2026', get: byUnit(D.asap.fpar_crop), tab: D.asap.fpar_crop, val: r => `z = ${r.v.toFixed(2)}`, kind: 'bio'},
-  {title: 'Crop stress, FAO ASI', sub: `Main season, region level, dekad starting ${D.asi.date}. Ranked ${D.asi.rows[0].first}–2026`, get: f => ASIR[f.properties.asi_region], val: r => `${r.v.toFixed(1)}% of cropland under stress`, kind: 'asi'},
-];
+  {title: 'Rain, CHIRPS', sub: 'June–September total, JRC ASAP. Ranked 1989–2026', get: byUnit(D.asap.rain), tab: D.asap.rain, ck: 'rain', val: r => pct(r, 'the 1991–2020 average'),
+   recNote: 'about half as many in WFP’s copy of CHIRPS; see Method'},
+  {title: 'Rain, ERA5', sub: 'June–September total, reanalysis. Drier than CHIRPS here since 2021, and its zone pattern differs (see Method). Ranked 1981–2026', get: byUnit(D.asap.era5), tab: D.asap.era5, ck: 'era5', val: r => pct(r, 'the 1991–2020 average'),
+   recNote: 'about 50–55 allowing for its recent dry gap'},
+  {title: 'Forecast, SEAS5 issued 1 April', sub: 'June–September total, as used by the trigger. Ranked 1997–2026', get: byUnit(D.asap.seas5_apr), tab: D.asap.seas5_apr, ck: 'seas5_apr', val: r => pct(r, 'the 1997–2025 forecast average'), kind: 'fc'},
+  {title: 'Forecast, SEAS5 issued 1 May', sub: 'June–September total, as used by the trigger. Ranked 1997–2026', get: byUnit(D.asap.seas5_may), tab: D.asap.seas5_may, ck: 'seas5_may', val: r => pct(r, 'the 1997–2025 forecast average'), kind: 'fc'},
+  {title: 'Biomass, rangeland', sub: 'FPAR z-score, August–September mean. Ranked 2001–2026', get: byUnit(D.asap.fpar_range), tab: D.asap.fpar_range, ck: 'fpar_range', val: r => `z = ${r.v.toFixed(2)}`, kind: 'bio'},
+  {title: 'Biomass, cropland', sub: 'FPAR z-score, August–September mean. Ranked 2001–2026', get: byUnit(D.asap.fpar_crop), tab: D.asap.fpar_crop, ck: 'fpar_crop', val: r => `z = ${r.v.toFixed(2)}`, kind: 'bio'},
+  {title: 'Crop stress, FAO ASI', sub: `Main season, region level, one dekad (from ${D.asi.date}); the classes still change from dekad to dekad. Ranked ${D.asi.rows[0].first}–2026`, get: f => ASIR[f.properties.asi_region], val: r => `${r.v.toFixed(1)}% of cropland under stress`, kind: 'asi'},
+].filter(m => !m.tab || Object.keys(m.tab).length);  // a dataset not built yet gets no map
+const HEAD = {rain: ['dry', 'driest'], bio: ['low', 'lowest'], fc: ['dry', 'with the driest forecast']};
 const FWU = D.fw_zones.map(z => z.unit);
+// previous high of the yearly count of zones at 1-in-5 or rarer (each year ranked within the same record)
+function prevHigh(k) {
+  if (!k || !D.counts[k]) return null;
+  return Object.entries(D.counts[k]).filter(([y]) => +y < 2026).reduce((m, [y, v]) => (!m || v > m.max) ? {year: +y, max: v} : m, null);
+}
 (function () {
   const grid = document.getElementById('mapgrid');
   MAPS.forEach((m, i) => {
     let count;
     if (m.tab) {
+      const [w5, wr] = HEAD[m.kind || 'rain'];
       const rec = FWU.filter(u => m.tab[u] && m.tab[u].rp > 0 && isRecord(m.tab[u])).length;
       const r5 = FWU.filter(u => m.tab[u] && m.tab[u].rp >= 5).length;
-      count = `<b>${rec}</b> of ${FWU.length} zones ${m.kind === 'bio' ? 'lowest' : 'driest'} on record · <b>${r5}</b> at 1-in-5 or rarer`;
+      const ph = prevHigh(m.ck);
+      count = `<b>${r5}</b> of ${FWU.length} zones ${w5} at 1-in-5 or rarer` + (ph ? ` (previous high ${ph.max}, in ${ph.year})` : '') +
+        ` · <b>${rec}</b> ${wr} on record` + (m.recNote ? ` (${m.recNote})` : '');
     } else {
       const r5 = D.asi.rows.filter(r => r.rp >= 5).length;
-      count = `<b>${r5}</b> of ${D.asi.rows.length} regions at 1-in-5 or rarer`;
+      const p5 = D.asi.rows.filter(r => r.prev_asi > 0 && (r.n + 1) / r.prev_rank >= 5).length;
+      count = `<b>${r5}</b> of ${D.asi.rows.length} regions stressed at 1-in-5 or rarer (${p5} one dekad earlier)`;
     }
     grid.insertAdjacentHTML('beforeend', `<div class="card"><h3>${m.title}</h3><p class="msub">${m.sub}</p><p class="mcount">${count}</p><div id="gmap-${i}"></div></div>`);
     drawMap(document.getElementById(`gmap-${i}`), m.get, m.title, m.val, m.kind);
@@ -270,13 +283,13 @@ const asiTop = D.asi.rows.filter(r => r.asi > 0).sort((a, b) => a.rank - b.rank)
 document.getElementById('tiles').innerHTML = [
   [`driest of ${C.n_years} yrs`, `JJAS zones, June–September rain: ${c26.toFixed(0)} mm, ${C.pct}% of the 1991–2020 average; the previous low was ${C.prev_low.mm.toFixed(0)} mm in ${C.prev_low.year} (CHIRPS, final)`],
   [`1-in-${lo.toFixed(1)} dry to driest`, `CHIRPS v2 and v3 (which share station data) and ERA5 rank June–August 2026 the driest since 1981; the GPCC gauge analysis puts June–July at 1-in-${lo.toFixed(1)} dry (table below)`],
-  [`${cnt(A.rain, 5)} of ${nFW}`, `JJAS zones with June–September rain dry at 1-in-5 yrs or rarer, ${nrec(A.rain)} of them the driest on record, from CHIRPS (median year since 1989: ${pr.median}; previous high ${pr.max}, in ${pr.year})`],
+  [`${cnt(A.rain, 5)} of ${nFW}`, `JJAS zones with June–September rain dry at 1-in-5 yrs or rarer, from CHIRPS (median year since 1989: ${pr.median}; previous high ${pr.max}, in ${pr.year}). ${nrec(A.rain)} are the driest on record in JRC ASAP’s copy of CHIRPS; WFP’s copy has about half as many`],
   [`${cnt(A.fpar_range, 5)} / ${cnt(A.fpar_crop, 5)} of ${nFW}`, `JJAS zones with rangeland / cropland biomass low at 1-in-5 yrs or rarer, August–September (median year since 2001: ${pbr.median} / ${pbc.median}; previous high ${pbr.max} / ${pbc.max}, in ${pbr.year === pbc.year ? pbr.year : pbr.year + ' / ' + pbc.year})`],
   [`${asiTop[0].rank}${ord(asiTop[0].rank)} to ${asiTop[2].rank}${ord(asiTop[2].rank)} of ${asiTop[0].n}`, `most stressed main season since ${asiTop[0].first} (FAO crop stress index, latest dekad): ${asiTop.map(r => `${r.region} ${r.rank}${ord(r.rank)}`).join(', ')}. The ranks still change from dekad to dekad (table below)`],
 ].map(([b, l]) => `<div class="tile"><div class="big">${b}</div><div class="lbl">${l}</div></div>`).join('');
 
 document.getElementById('summary').textContent =
-  'June–September rain in the JJAS zones was the lowest in the CHIRPS record (1981–2026), at 79% of average. ERA5 also ranks June–August the driest, though ERA5 has run dry over Africa in recent years. The SEAS5 forecasts issued in April and May, which the JJAS trigger uses, had put 82 and 80 of the 83 zones at 1-in-5 dry or rarer. The GPCC gauge analysis, which has gauges in only part of the area, puts June–July at about 1-in-6 years dry. Biomass was low in Tigray, Afar, eastern Oromia (Arsi, West Arsi, the Hararghes) and the south (Sidama, Wolayita, Gamo, Gofa, West Guji). In the western and north-western highlands (Jimma, Horo Gudru Wellega, North and Central Gondar, West Gojam), cropland biomass was high, at 1-in-5 years or rarer, despite rain at 71–83% of average. In the latest dekad, FAO’s main-season crop stress index is highest in Tigray (29% of cropland, 9th most stressed of 43 years), and Benishangul-Gumuz, SNNPR and Oromia rank 2nd to 4th, at 5–13% of cropland. These ranks are still changing from one dekad to the next.';
+  `June–September rain in the JJAS zones was the lowest in the CHIRPS record (1981–2026), at 79% of average. ERA5 also ranks June–August the driest, though ERA5 has run dry over Africa in recent years. The SEAS5 forecasts issued in April and May, which the JJAS trigger uses, had put ${cnt(A.seas5_apr, 5)} and ${cnt(A.seas5_may, 5)} of the ${nFW} zones at 1-in-5 dry or rarer. The GPCC gauge analysis, which has gauges in only part of the area, puts June–July at about 1-in-6 years dry. Biomass was low in Tigray, Afar, eastern Oromia (Arsi, West Arsi, the Hararghes) and the south (Sidama, Wolayita, Gamo, Gofa, West Guji). In the western and north-western highlands (Jimma, Horo Gudru Wellega, North and Central Gondar, West Gojam), cropland biomass was high, at 1-in-5 years or rarer, despite rain at 71–83% of average. In the latest dekad, FAO’s main-season crop stress index is highest in Tigray (29% of cropland, 9th most stressed of 43 years), and Benishangul-Gumuz, SNNPR and Oromia rank 2nd to 4th, at 5–13% of cropland. These ranks are still changing from one dekad to the next.`;
 
 // ----- method fill-ins -----
 (function () {
@@ -347,11 +360,11 @@ function chip(rec, kind) {
   return `<span class="chip" style="background:var(--${c.k});${ink}">${rpText(rec, kind)}</span>`;
 }
 (function () {
-  const rows = D.fw_zones.map(z => ({z, r: A.rain[z.unit], e: A.era5[z.unit], f: A.seas5_may[z.unit], b: A.fpar_range[z.unit], c: A.fpar_crop[z.unit]}))
+  const rows = D.fw_zones.map(z => ({z, r: A.rain[z.unit], f: A.seas5_may[z.unit], b: A.fpar_range[z.unit], c: A.fpar_crop[z.unit]}))
     .sort((a, b) => (b.r ? b.r.rp : -99) - (a.r ? a.r.rp : -99) || (a.r ? a.r.v : 999) - (b.r ? b.r.v : 999));
-  let h = `<thead><tr><th>Zone</th><th>Region</th><th>Rain, CHIRPS</th><th class="num">% of average</th><th>Rain, ERA5</th><th>Forecast, SEAS5 1 May</th><th>Rangeland biomass</th><th>Cropland biomass</th><th class="num">JJAS share of annual rain</th></tr></thead><tbody>`;
-  rows.forEach(({z, r, e, f, b, c}) => {
-    h += `<tr><td>${z.name}</td><td>${z.region}</td><td>${chip(r)}</td><td class="num">${r ? r.v.toFixed(0) + '%' : '–'}</td><td>${chip(e)}</td><td>${chip(f)}</td><td>${chip(b, 'bio')}</td><td>${chip(c, 'bio')}</td><td class="num">${SH[z.unit] != null ? SH[z.unit].toFixed(0) + '%' : '–'}</td></tr>`;
+  let h = `<thead><tr><th>Zone</th><th>Region</th><th>Rain, CHIRPS</th><th class="num">% of average</th><th>Forecast, SEAS5 1 May</th><th>Rangeland biomass</th><th>Cropland biomass</th><th class="num">JJAS share of annual rain</th></tr></thead><tbody>`;
+  rows.forEach(({z, r, f, b, c}) => {
+    h += `<tr><td>${z.name}</td><td>${z.region}</td><td>${chip(r)}</td><td class="num">${r ? r.v.toFixed(0) + '%' : '–'}</td><td>${chip(f, 'fc')}</td><td>${chip(b, 'bio')}</td><td>${chip(c, 'bio')}</td><td class="num">${SH[z.unit] != null ? SH[z.unit].toFixed(0) + '%' : '–'}</td></tr>`;
   });
   document.getElementById('zt').innerHTML = h + '</tbody>';
 })();
