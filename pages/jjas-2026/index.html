@@ -142,6 +142,7 @@
       <li><b>Biomass:</b> JRC ASAP FPAR z-score (MODIS), averaged over the six August–September dekads and ranked against 2001–2025. Cropland uses the year-round crop mask. Using 21–30 September alone gives <span id="bioalt"></span> instead. JRC normalises FPAR against the full record, so a long-term greening trend in a zone pushes its 2026 z-score up; the trend switch takes out a straight-line trend, though in most zones the fitted line is weak, and it slopes down in about half of them. Removing it leaves the biomass counts at 1-in-5 or rarer almost unchanged.</li>
       <li><b>ERA5 map:</b> ERA5 monthly reanalysis from the team's blob, June–September total over each ASAP unit (built from the 2025 zones that map to it), regridded to 0.05° before averaging and ranked against 1981–2025. Per zone, ERA5's percentage of average has run about 7 points below CHIRPS's in 2021–2025 (no gap in 1989–2020), and 9 points below in 2026. Raising 2026 by each zone's 2021–2025 gap leaves about 50–55 zones at a record instead of 70. Across zones, ERA5's 2026 percentage of average agrees only loosely with CHIRPS's (r = 0.43): ERA5 has 21 zones under 40% of average, CHIRPS has 3. Read the ERA5 map for the overall picture, not for single zones. The ERA5 row in the product table is June–August from the 0.5° grids.</li>
       <li><b>Trend removed:</b> for each zone and dataset, a straight line is fitted to the years before 2026, over the same years used for ranking (CHIRPS from 1989, ERA5 from 1981, biomass from 2001; the bar chart and product table from each series' first year). Each year's distance from the line, 2026 included, is then ranked as before. Rain percentages become percent of the line's 2026 value, and biomass values become the z-score's distance from the line. Leaving 2026 out of the fit stops the dry year from pulling the line down. A line sits a little closer to the years it was fitted to than to a year outside the fit, so before ranking, each distance is divided by its expected spread (the standard regression correction). Without that step, 2026 would come out as a record about a quarter more often than it should. The bar chart shows each year shifted to the line's 2026 level and does not draw the line. The FAO crop stress index is shown as recorded in both views: it is a share of cropland that is 0% in many years, and a straight line through it dips below 0%, which would rank a year with no stress at all as stressed (Gambela). In Tigray and Afar, stress was much higher in the 1980s than since (Tigray: 32% of cropland on average in 1984–1993, then 4%, 14% and 10% in the decades after), a step that a straight line also handles badly. Counting from 2001 only, Tigray's 2026 value ranks 3rd of 26.</li>
+      <li><b>Map classes:</b> within 1-in-3, 1-in-3 to 10, 1-in-10 or rarer, and the record, on each side. With these record lengths, anything rarer than 1-in-10 but short of a record is the 2nd or 3rd driest year (1-in-13 to 1-in-24), so the map does not split that class further. The map headers also count zones at 1-in-5 or rarer, the threshold the framework uses, which falls inside the 1-in-3 to 10 class.</li>
       <li><b>Record class:</b> 2026 is rank 1 of n in that dataset's record (n includes 2026). The record counts change more with the copy of the data than with record length: about twofold between the two copies of CHIRPS, and 70 against about 50–55 for ERA5 (see the rain and ERA5 notes). The counts at 1-in-5 or rarer move much less, so the map headers lead with them. Records also differ in length (CHIRPS 38 years, ERA5 46, biomass 26, crop stress 43), so a record in a short series is less rare.</li>
       <li><b>Bar chart:</b> CHIRPS dekadal rain per zone from WFP's subnational dataset on HDX, averaged over the WFP units that carry JJAS framework zone codes, weighted by each unit's area. WFP's units use older zone boundaries.</li>
       <li><b>Other products:</b> 0.5° monthly grids from the team's precipitation intercomparison (ds-precip-intercomparison), over the <span id="ncells"></span> grid cells whose centres fall in the JJAS zones, weighted by area. September is not in those grids yet for most products, and GPCC Monitoring ends in July. CHIRPS v2 and v3 share most of their station input, so they do not confirm each other. ERA5's driest June–August seasons over these zones are mostly recent years (2026, 2023, 2021), in line with ERA5 running dry over Africa lately. IMERG Late is left out: over these zones it has run 11–41% wetter than IMERG Final each June–August since 2022 (3% on average before), so it cannot rank 2026 against its own record. GPCC has a gauge in <span id="gauges"></span> of the cells. The CPC gauge analysis is left out because its record over Ethiopia is erratic.</li>
@@ -163,18 +164,17 @@ const tip = document.getElementById('tip');
 // rec = {rp, n}: rank 1 of n (|rp| = n + 1) gets its own class
 const isRecord = rec => rec.n && Math.abs(rec.rp) >= rec.n + 0.95;
 const CLASSES = [
+  // above 1-in-10, anything short of a record is the 2nd or 3rd driest year (1-in-13 to 1-in-24 for these record lengths)
   {k: 'd4', lbl: 'Driest or lowest on record', test: (r, rec) => r > 0 && isRecord(rec)},
   {k: 'd3', lbl: 'Dry or low, 1-in-10 yrs or rarer', test: r => r >= 10},
-  {k: 'd2', lbl: 'Dry or low, 1-in-5 to 10', test: r => r >= 5 && r < 10},
-  {k: 'd1', lbl: 'Dry or low, 1-in-3 to 5', test: r => r >= 3 && r < 5},
+  {k: 'd2', lbl: 'Dry or low, 1-in-3 to 10', test: r => r >= 3 && r < 10},
   {k: 'n0', lbl: 'Within 1-in-3 either way', test: r => Math.abs(r) < 3},
-  {k: 'w1', lbl: 'Wet or high, 1-in-3 to 5', test: r => r <= -3 && r > -5},
-  {k: 'w2', lbl: 'Wet or high, 1-in-5 to 10', test: r => r <= -5 && r > -10},
+  {k: 'w2', lbl: 'Wet or high, 1-in-3 to 10', test: r => r <= -3 && r > -10},
   {k: 'w4', lbl: 'Wettest or highest on record', test: (r, rec) => r < 0 && isRecord(rec)},
   {k: 'w3', lbl: 'Wet or high, 1-in-10 yrs or rarer', test: r => r <= -10},
 ];
 const cls = rec => rec == null || rec.rp == null ? null : CLASSES.find(c => c.test(rec.rp, rec));
-const LEGEND_ORDER = ['d4', 'd3', 'd2', 'd1', 'n0', 'w1', 'w2', 'w3', 'w4'];
+const LEGEND_ORDER = ['d4', 'd3', 'd2', 'n0', 'w2', 'w3', 'w4'];
 // rec = {rp, n}; rank 1 (rp = n + 1) is written as "driest/wettest of n years"
 // kind: 'rain' (dry/wet), 'bio' (low/high) or 'asi' (crop stress; the positive side is more stress)
 const WORDS = {rain: ['driest', 'wettest', 'dry', 'wet'], bio: ['lowest', 'highest', 'low', 'high'],
@@ -286,11 +286,11 @@ function renderMaps() {
       const tab = T(m.k), [w5, wr] = HEAD[m.kind || 'rain'];
       const ph = past(CK(m.k)), note = m.recNote && m.recNote[MODE];
       count = `<b>${cnt(tab, 5)}</b> of ${nFW} zones ${w5} at 1-in-5 or rarer` + (ph ? ` (previous high ${ph.max}, in ${ph.year})` : '') +
-        ` · <b>${nrec(tab)}</b> ${wr} on record` + (MODE === 'dt' ? ' relative to trend' : '') + (note ? ` (${note})` : '');
+        ` · <b>${cnt(tab, 10)}</b> at 1-in-10 or rarer · <b>${nrec(tab)}</b> ${wr} on record` + (MODE === 'dt' ? ' relative to trend' : '') + (note ? ` (${note})` : '');
     } else {
       const r5 = D.asi.rows.filter(r => r.rp >= 5).length;
       const p5 = D.asi.rows.filter(r => r.prev_asi > 0 && (r.n + 1) / r.prev_rank >= 5).length;
-      count = `<b>${r5}</b> of ${D.asi.rows.length} regions stressed at 1-in-5 or rarer (${p5} one dekad earlier)`;
+      count = `<b>${r5}</b> of ${D.asi.rows.length} regions stressed at 1-in-5 or rarer (${p5} one dekad earlier) · <b>${D.asi.rows.filter(r => r.rp >= 10).length}</b> at 1-in-10 or rarer`;
       if (MODE === 'dt') sub += '. Shown as recorded (see Method)';
     }
     grid.insertAdjacentHTML('beforeend', `<div class="card"><h3>${m.title}</h3><p class="msub">${sub}</p><p class="mcount">${count}</p><div id="gmap-${i}"></div></div>`);
