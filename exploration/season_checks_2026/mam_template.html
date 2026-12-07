@@ -84,14 +84,14 @@
       <li><b>Return periods:</b> Weibull, (n + 1) / rank. Ranked from the driest when the 2026 value is at or below the median, otherwise from the wettest. When 2026 is the lowest or highest value in the record, the page says "driest of N years" (or wettest) instead of a return period.</li>
       <li><b>Rain, CHIRPS:</b> JRC ASAP dekadal rainfall (CHIRPS) on the rangeland mask, summed over the nine March–May dekads per unit and ranked against 1989–2025. Percentages are against 1991–2020.</li>
       <li><b>Rain, ERA5:</b> ERA5 monthly reanalysis from the team's blob, March–May total over each ASAP unit (built from the 2025 zones that map to it), regridded to 0.05° before averaging and ranked against 1981–2025. <span id="era5gap"></span></li>
-      <li><b>Biomass:</b> JRC ASAP FPAR z-score (MODIS), averaged over the six April–May dekads and ranked against 2001–2025. Cropland uses the year-round crop mask. Taking May–June instead, one month later, gives <span id="bioalt"></span>.</li>
-      <li><b>Trend removed:</b> for each zone and dataset, a straight line is fitted to the years before 2026, over the same years used for ranking (CHIRPS from 1989, ERA5 from 1981, biomass from 2001). 2026 is left out of the fit so it does not pull the line. The fitted years' distances from the line, and 2026's, are each divided by their expected spread (the standard regression correction) before ranking; without this, records come out about a quarter too often. Rain percentages are then against the line's 2026 value. No percentage is shown where the line has fallen below half the 1991–2020 average.</li>
-      <li><b>Map classes:</b> within 1-in-3, 1-in-3 to 10, 1-in-10 or rarer, and the record, on each side. With these record lengths, anything rarer than 1-in-10 but short of a record is the 2nd or 3rd driest (or wettest) year.</li>
-      <li><b>Zone counts:</b> by construction, about one year in five is at 1-in-5 or rarer on each side, so in an average year about <span id="nexp"></span> of the <span class="nfw"></span> zones are at 1-in-5 dry or rarer and the same number at 1-in-5 wet or rarer.</li>
+      <li><b>Biomass:</b> JRC ASAP FPAR z-score (MODIS), averaged over the six April–May dekads and ranked against 2001–2025. Cropland uses the year-round crop mask. Rain normally peaks from mid-April to mid-May, so May–June is also a fair window. In 2026 the choice matters: with May–June, <span id="bioalt"></span>.</li>
+      <li><b>Trend removed:</b> for each zone and dataset, a straight line is fitted to the years before 2026, over the same years used for ranking (CHIRPS from 1989, ERA5 from 1981, biomass from 2001). 2026 is left out of the fit, so that 2026 does not affect the line. The fitted years' distances from the line, and 2026's, are each divided by their expected spread (the standard regression correction) before ranking; without this, records come out about a quarter too often. Rain percentages are then against the line's 2026 value. No percentage is shown where the line has fallen below half the 1991–2020 average.</li>
+      <li><b>Map classes:</b> within 1-in-3, 1-in-3 to 10, 1-in-10 or rarer, and the record, on each side. With these record lengths, the 1-in-10-or-rarer class below the record holds the 2nd and 3rd driest (or wettest) year for CHIRPS (38 years), the 2nd to 4th for ERA5 (46 years), and only the 2nd for biomass (26 years).</li>
+      <li><b>Zone counts:</b> in the map headers, each earlier year is ranked within the same record as 2026 (2026 included) and counted the same way. Zones tend to be dry or wet together, so most years have few zones at 1-in-5 or rarer and a few years have very many; the headers give the median year and the highest earlier year.</li>
       <li><b>Hatching:</b> March–May share of 1991–2020 annual rain from JRC ASAP dekadal rainfall per unit. <span id="offzones"></span></li>
       <li><b>Maps:</b> ASAP units (GAUL) joined by name to the 2025 COD zones. Zones created after the GAUL boundaries take their parent unit's values. The 2025 boundaries' Areas 1, 2 and 3 take the values of the Tigray units they lie in (Western, North Western and Southern). Mahi /Zone 6 (Afar) has no ASAP unit and shows no data. The framework zone list uses 2021 boundaries.</li>
-      <li><b>No crop stress map:</b> the FAO Agricultural Stress Index (GIEWS ASIS) has no March–May reading at region level. Its season 1 starts in March–April in the south and in July–August in the north, so a region's value mixes both seasons, and its season 2 is only published as annual totals, to 2025.</li>
-      <li><b>Framework context:</b> the MAM window (in development) triggers on the SEAS5 forecast issued in February, when 15 or more of the 62 zones are forecast at 1-in-5 dry or rarer. This page shows what was observed.</li>
+      <li><b>No crop stress map:</b> the FAO Agricultural Stress Index (GIEWS ASIS) is published for regions only, 11 regions for the 62 zones. Its season 1, the one that covers March–May, starts in March–April in the south, in May–June in the west and in July–August in the north, so a region's March–May value mixes cropland in season with cropland where the season has not started.</li>
+      <li><b>Framework context:</b> the MAM window (in development) uses the SEAS5 forecast issued in February. This page shows what was observed.</li>
     </ul>
   </details>
 </main>
@@ -106,7 +106,7 @@ const tip = document.getElementById('tip');
 // rec = {rp, n}: rank 1 of n (|rp| = n + 1) gets its own class
 const isRecord = rec => rec.n && Math.abs(rec.rp) >= rec.n + 0.95;
 const CLASSES = [
-  // above 1-in-10, anything short of a record is the 2nd or 3rd driest year for these record lengths
+  // above 1-in-10 and short of a record: the 2nd–3rd year for CHIRPS (n 38), 2nd–4th for ERA5 (46), 2nd only for biomass (26)
   {k: 'd4', lbl: 'Driest or lowest on record', test: (r, rec) => r > 0 && isRecord(rec)},
   {k: 'd3', lbl: 'Dry or low, 1-in-10 yrs or rarer', test: r => r >= 10},
   {k: 'd2', lbl: 'Dry or low, 1-in-3 to 10', test: r => r >= 3 && r < 10},
@@ -192,6 +192,17 @@ const recWet = tab => FW.filter(u => tab[u] && tab[u].rp < 0 && isRecord(tab[u])
 const dryNames = (tab, t) => FWZ.filter(z => tab[z.unit] && tab[z.unit].rp >= t).map(z => z.name);
 const listJoin = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
 const zn = n => `${n} zone${n === 1 ? '' : 's'}`;
+const wetN = tab => FW.filter(u => tab[u] && tab[u].rp <= -5).length;
+const CK = k => MODE === 'dt' ? k + '_dt' : k;
+const cap1 = t => t[0].toUpperCase() + t.slice(1);
+// earlier years' count of zones at 1-in-5 or rarer on one side (each year ranked within the same record)
+const past = (k, side) => {
+  if (!D.counts[k]) return null;
+  const e = Object.entries(D.counts[k][side]).filter(([y]) => +y < 2026).map(([y, v]) => [+y, v]);
+  const s = e.map(x => x[1]).sort((a, b) => a - b), top = e.reduce((m, x) => x[1] > m[1] ? x : m);
+  const mid = s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
+  return {median: mid, year: top[0], max: top[1]};
+};
 
 // ----- map grid: one map per dataset -----
 const rainVal = r => r.v == null ? 'the line has fallen below half its 1991–2020 average, so no percentage' :
@@ -200,9 +211,10 @@ const bioVal = r => MODE === 'dt' ? `z-score ${r.v >= 0 ? '+' : '−'}${Math.abs
 const MAPS = [
   {k: 'rain', title: 'Rain, CHIRPS', sub: 'March–May total, JRC ASAP. Ranked 1989–2026', val: rainVal},
   {k: 'era5', title: 'Rain, ERA5', val: rainVal,
-   sub: 'March–May total, reanalysis. ' + (D.era5_gap && D.era5_gap['2021-2025'] <= -5 ? 'Drier than CHIRPS over these zones since 2021 (see Method). ' : '') + 'Ranked 1981–2026'},
-  {k: 'fpar_range', title: 'Biomass, rangeland', sub: 'FPAR z-score, April–May mean. Ranked 2001–2026', val: bioVal, kind: 'bio'},
-  {k: 'fpar_crop', title: 'Biomass, cropland', sub: 'FPAR z-score, April–May mean. Ranked 2001–2026', val: bioVal, kind: 'bio'},
+   sub: 'March–May total, reanalysis. ' + (D.era5_gap && D.era5_gap.run_start && D.era5_gap.run_mean <= -5
+     ? `Since ${D.era5_gap.run_start}, further below its own average than CHIRPS in every year (see Method). ` : '') + 'Ranked 1981–2026'},
+  {k: 'fpar_range', title: 'Biomass, rangeland', sub: 'FPAR z-score, April–May mean. Ranked 2001–2026', val: bioVal, kind: 'bio', alt: 'range'},
+  {k: 'fpar_crop', title: 'Biomass, cropland', sub: 'FPAR z-score, April–May mean. Ranked 2001–2026', val: bioVal, kind: 'bio', alt: 'crop'},
 ].filter(m => Object.keys(A[m.k] || {}).length);  // a dataset not built yet gets no map
 
 function renderMaps() {
@@ -210,9 +222,16 @@ function renderMaps() {
   grid.innerHTML = '';
   MAPS.forEach((m, i) => {
     const tab = T(m.k), w = WORDS[m.kind || 'rain'];
-    const count = `<b>${dry(tab, 5)}</b> of ${nFW} zones ${w[2]} at 1-in-5 or rarer (<b>${recDry(tab)}</b> ${w[0]} on record)` +
-      ` · <b>${wet(tab, 5)}</b> ${w[3]} at 1-in-5 or rarer (<b>${recWet(tab)}</b> ${w[1]} on record)` + (MODE === 'dt' ? ', relative to trend' : '');
-    grid.insertAdjacentHTML('beforeend', `<div class="card"><h3>${m.title}</h3><p class="msub">${m.sub}</p><p class="mcount">${count}</p><div id="gmap-${i}"></div></div>`);
+    const pd = past(CK(m.k), 'dry'), pw = past(CK(m.k), 'wet');
+    const ctx = p => p ? `. Earlier years: median ${p.median}, highest ${p.max} in ${p.year}` : '';
+    const count = `${cap1(w[2])} at 1-in-5 or rarer: <b>${dry(tab, 5)}</b> of ${nFW} zones (${recDry(tab)} ${w[0]} on record)${ctx(pd)}<br>` +
+      `${cap1(w[3])} at 1-in-5 or rarer: <b>${wet(tab, 5)}</b> (${recWet(tab)} ${w[1]} on record)${ctx(pw)}`;
+    let sub = m.sub;
+    if (m.alt) {
+      const b = D.bio_alt[MODE][m.alt];
+      sub += `. With May–June instead: ${b.high} high and ${b.low} low at 1-in-5 or rarer`;
+    }
+    grid.insertAdjacentHTML('beforeend', `<div class="card"><h3>${m.title}</h3><p class="msub">${sub}</p><p class="mcount">${count}</p><div id="gmap-${i}"></div></div>`);
     drawMap(document.getElementById(`gmap-${i}`), f => tab[f.properties.unit], m.title + (MODE === 'dt' ? ', trend removed' : ''), m.val, m.kind);
   });
   grid.insertAdjacentHTML('beforeend', `<div class="card"><h3>Key</h3><div class="legend">${legendHTML}</div></div>`);
@@ -224,33 +243,46 @@ function renderSummary() {
   const R = T('rain'), E = T('era5'), FR = T('fpar_range'), FC = T('fpar_crop');
   const dn = dryNames(R, 5);
   const hasE = Object.keys(A.era5 || {}).length > 0;
+  const SP = D.split, MAR = SP[dt ? 'mar_dt' : 'mar'], AM = SP[dt ? 'am_dt' : 'am'];
+  const amBelow = FW.filter(u => AM[u] && AM[u].v != null && AM[u].v < 100).length;
+  const marRec = FW.filter(u => MAR[u] && MAR[u].rp < 0 && isRecord(MAR[u])).length;
   let s = `${dt ? 'With each zone’s straight-line trend removed (the default view; switch below)' : 'As recorded'}, March–May rain in the ${nFW} MAM framework zones was ` +
     `wet at 1-in-5 years or rarer in ${zn(wet(R, 5))} and dry at 1-in-5 or rarer in ${zn(dn.length)}` + (dn.length && dn.length <= 6 ? ` (${listJoin(dn)})` : '') +
-    `, from CHIRPS; ${zn(FW.filter(u => R[u] && Math.abs(R[u].rp) < 3).length)} were within 1-in-3 years either way.`;
-  if (hasE) s += ` ERA5 has ${zn(wet(E, 5))} wet and ${zn(dry(E, 5))} dry at 1-in-5 or rarer.`;
-  s += ` April–May biomass was high at 1-in-5 or rarer in ${zn(wet(FR, 5))} (rangeland) and ${zn(wet(FC, 5))} (cropland), and low at 1-in-5 or rarer in ${dry(FR, 5)} (rangeland) and ${dry(FC, 5)} (cropland).`;
+    `, from CHIRPS.`;
+  s += ` March brought ${D.mar_share.y2026}% of the 2026 total, against ${D.mar_share.clim}% in 1991–2020 (median over the zones). ` +
+    `March was wet at 1-in-5 or rarer in ${zn(wet(MAR, 5))} (${marRec} the wettest March on record), while April–May was dry at 1-in-5 or rarer in ${zn(dry(AM, 5))} ` +
+    `and ${dt ? 'below the trend line' : 'below average'} in ${amBelow}.`;
+  if (hasE) s += ` ERA5 has ${zn(wet(E, 5))} wet and ${zn(dry(E, 5))} dry at 1-in-5 or rarer for March–May.`;
+  const ph = k => past(CK(k), 'wet');
+  const most = [['fpar_range', FR], ['fpar_crop', FC]].every(([k, t]) => ph(k) && wet(t, 5) > ph(k).max);
+  const b = D.bio_alt[MODE];
+  s += ` April–May biomass was high at 1-in-5 or rarer in ${zn(wet(FR, 5))} (rangeland) and ${zn(wet(FC, 5))} (cropland)` +
+    (most ? ', more than in any earlier year since 2001' : '') +
+    `; one month later, in May–June, the counts are ${b.range.high} and ${b.crop.high}.`;
   document.getElementById('summary').textContent = s;
-  const nexp = Math.round(nFW / 5);
   document.getElementById('gridcap').textContent =
     `Return period = how often a season this dry (red) or this wet (blue) occurs, from the zone's own record. For biomass, red is low and blue is high. ` +
-    `In an average year about ${nexp} of the ${nFW} zones are at 1-in-5 or rarer on each side. Hatched zones get under 20% of their annual rain in March–May. ` +
+    `Hatched zones get under 20% of their annual rain in March–May. ` +
     `The boundaries are the 2025 COD zones; the framework list uses 2021 boundaries.`;
 }
 
 // ----- method fill-ins -----
 (function () {
   document.querySelectorAll('.nfw').forEach(e => e.textContent = nFW);
-  document.getElementById('nexp').textContent = Math.round(nFW / 5);
   const b = D.bio_alt;
   document.getElementById('bioalt').textContent =
-    `${b.dt.range} (rangeland) and ${b.dt.crop} (cropland) zones low at 1-in-5 or rarer with the trend removed, and ${b.raw.range} and ${b.raw.crop} as recorded`;
+    `${b.dt.range.high} (rangeland) and ${b.dt.crop.high} (cropland) zones are high at 1-in-5 or rarer with the trend removed, against ` +
+    `${wetN(D.asap.fpar_range_dt)} and ${wetN(D.asap.fpar_crop_dt)} with April–May; as recorded, ${b.raw.range.high} and ${b.raw.crop.high} against ` +
+    `${wetN(D.asap.fpar_range)} and ${wetN(D.asap.fpar_crop)}. On the low side the two windows give about the same counts (${b.dt.range.low} and ${b.dt.crop.low} with May–June, trend removed)`;
   const off = FWZ.filter(z => OFF(z.unit)).map(z => `${z.name} (${SH[z.unit].toFixed(1)}%)`);
   document.getElementById('offzones').textContent = off.length
-    ? `Framework zones under the 20% line: ${listJoin(off)}. Their main rains come in June–September.` : 'No framework zone is under the 20% line.';
+    ? `Framework zones below 20%: ${listJoin(off)}. Their main rains come in June–September.` : 'No framework zone is below 20%.';
   const g = D.era5_gap || {};
-  document.getElementById('era5gap').textContent = g['2026'] == null ? '' :
-    `Averaged over the MAM zones, ERA5's percentage of its 1991–2020 average differs from CHIRPS' by ${g['1989-2020'] >= 0 ? '+' : '−'}${Math.abs(g['1989-2020']).toFixed(1)} points in 1989–2020, ` +
-    `${g['2021-2025'] >= 0 ? '+' : '−'}${Math.abs(g['2021-2025']).toFixed(1)} in 2021–2025 and ${g['2026'] >= 0 ? '+' : '−'}${Math.abs(g['2026']).toFixed(1)} in 2026.`;
+  const sgn = v => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`;
+  document.getElementById('era5gap').textContent = g.run_start == null ? '' :
+    `With each dataset as a percentage of its own 1991–2020 average, ERA5 has been below CHIRPS every year since ${g.run_start}, by ${Math.abs(g.run_mean).toFixed(1)} points ` +
+    `on average over the MAM zones; the lowest five-year average before then was ${sgn(g.min_before)}. In 2026 the median zone is ${sgn(g.y2026_median)} points, with ERA5 lower in ` +
+    `${g.y2026_neg} of ${g.n} zones. In millimetres ERA5 is wetter than CHIRPS here (1991–2020 averages of ${g.mm_clim.era5} and ${g.mm_clim.chirps} mm).`;
 })();
 
 // ----- switch -----

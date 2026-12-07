@@ -45,6 +45,18 @@ def read_asap(path):
     return a
 
 
+def yearly_counts(wide, start_year, units, rp_min=5):
+    """For each year, how many of `units` rank at 1-in-rp_min or rarer within the full record (2026 included),
+    on the dry/low side and on the wet/high side. Ties take the larger rank, as signed_rp does."""
+    w = wide.loc[list(units), start_year:YEAR]
+    n = w.shape[1]
+    med = w.median(axis=1)
+    dry = ((n + 1) / w.rank(axis=1, method="max") >= rp_min) & w.le(med, axis=0)
+    wet = ((n + 1) / w.rank(axis=1, method="max", ascending=False) >= rp_min) & w.gt(med, axis=0)
+    return {"dry": {int(y): int(c) for y, c in dry.sum(axis=0).items()},
+            "wet": {int(y): int(c) for y, c in wet.sum(axis=0).items()}}
+
+
 def rp_table(wide, start_year, pct=False, clim=CLIM):
     """wide: index unit, columns year. Returns {unit: {v, rp, n}}; v = % of the `clim` mean if pct."""
     wide = wide.loc[:, start_year:YEAR]
@@ -117,7 +129,19 @@ ra = read_asap(dl / "asap_rain_range.csv")
 mm = ra[ra.md.isin(MAM_DEK)].groupby(["region_name", "year"]).value.agg(["sum", "count"])
 mm = mm[mm["count"] == len(MAM_DEK)]["sum"].unstack("year")
 rain = rp_table(mm, 1989, pct=True)
-rain_dt, _ = rp_table_dt(mm, 1989, pct=True)
+rain_dt, MM_RES = rp_table_dt(mm, 1989, pct=True)
+
+
+def rain_wide(months):
+    dek = [f"{m:02d}-{d:02d}" for m in months for d in (1, 11, 21)]
+    w = ra[ra.md.isin(dek)].groupby(["region_name", "year"]).value.agg(["sum", "count"])
+    return w[w["count"] == len(dek)]["sum"].unstack("year")
+
+
+# March alone and April–May: 2026 had a very wet March and a dry April–May, which the season total hides
+MAR_WIDE, AM_WIDE = rain_wide((3,)), rain_wide((4, 5))
+split = dict(mar=rp_table(MAR_WIDE, 1989, pct=True), mar_dt=rp_table_dt(MAR_WIDE, 1989, pct=True)[0],
+             am=rp_table(AM_WIDE, 1989, pct=True), am_dt=rp_table_dt(AM_WIDE, 1989, pct=True)[0])
 
 # MAM share of 1991–2020 annual rain
 rc = ra[ra.year.isin(CLIM)]
@@ -135,8 +159,8 @@ def fpar_wide(f, dek):
 FR_ALL, FC_ALL = read_asap(dl / "asap_zfpar_range.csv"), read_asap(dl / "asap_zfpar_crop.csv")
 FR_WIDE, FC_WIDE = fpar_wide(FR_ALL, BIO_DEK), fpar_wide(FC_ALL, BIO_DEK)
 fpar_r, fpar_c = rp_table(FR_WIDE, 2001), rp_table(FC_WIDE, 2001)
-fpar_r_dt, _ = rp_table_dt(FR_WIDE, 2001)
-fpar_c_dt, _ = rp_table_dt(FC_WIDE, 2001)
+fpar_r_dt, FR_RES = rp_table_dt(FR_WIDE, 2001)
+fpar_c_dt, FC_RES = rp_table_dt(FC_WIDE, 2001)
 
 # ---------- framework MAM zones -> ASAP units ----------
 zl = pd.read_csv(sys.argv[2])
@@ -151,30 +175,49 @@ MAM_UNITS = {z["unit"] for z in zones if z["unit"]}
 unmatched = [z["name"] for z in zones if not z["unit"]]
 assert not unmatched, f"MAM zones with no ASAP unit: {unmatched}"
 
-# biomass window check: zones at 1-in-5 low or rarer with Apr–May (used) and May–Jun
-def n_low5(table):
-    return sum(1 for u in MAM_UNITS if u in table and table[u]["rp"] >= 5)
+# biomass window check: May–Jun (one month later) against Apr–May (used), zones at 1-in-5 or rarer on each side
+def n5(table):
+    rps = [table[u]["rp"] for u in MAM_UNITS if u in table]
+    return dict(low=int(sum(r >= 5 for r in rps)), high=int(sum(r <= -5 for r in rps)))
 
 
 alt_r, alt_c = fpar_wide(FR_ALL, BIO_ALT), fpar_wide(FC_ALL, BIO_ALT)
 bio_alt = dict(
-    raw=dict(range=n_low5(rp_table(alt_r, 2001)), crop=n_low5(rp_table(alt_c, 2001))),
-    dt=dict(range=n_low5(rp_table_dt(alt_r, 2001)[0]), crop=n_low5(rp_table_dt(alt_c, 2001)[0])),
+    raw=dict(range=n5(rp_table(alt_r, 2001)), crop=n5(rp_table(alt_c, 2001))),
+    dt=dict(range=n5(rp_table_dt(alt_r, 2001)[0]), crop=n5(rp_table_dt(alt_c, 2001)[0])),
+)
+
+# March's share of the March–May total, per framework unit: 2026 against the 1991–2020 mean (medians over units)
+fu_r = sorted(MAM_UNITS)
+mar_share = dict(
+    y2026=round(float((100 * MAR_WIDE.loc[fu_r, YEAR] / mm.loc[fu_r, YEAR]).median()), 0),
+    clim=round(float((100 * MAR_WIDE.loc[fu_r, CLIM].mean(axis=1) / mm.loc[fu_r, CLIM].mean(axis=1)).median()), 0),
 )
 
 # ---------- ERA5 March–May per unit (mam_era5_units.py; made from this script's first-run zones) ----------
 e5_path = Path(sys.argv[3]).parent.parent / "era5_units.json"
+E5_WIDE = E5_RES = None
 era5 = era5_dt = era5_gap = {}
 if e5_path.exists():
     E5_WIDE = pd.DataFrame(json.load(open(e5_path))["mam_mm"]).rename(columns=int).sort_index(axis=1)
     era5 = rp_table(E5_WIDE, 1981, pct=True)
-    era5_dt, _ = rp_table_dt(E5_WIDE, 1981, pct=True)
-    # ERA5 minus CHIRPS, % of each one's 1991-2020 mean, averaged over the MAM zones' units (Method)
+    era5_dt, E5_RES = rp_table_dt(E5_WIDE, 1981, pct=True)
+    # ERA5 minus CHIRPS, each as % of its own 1991-2020 mean, per framework unit (Method). Both are scaled to
+    # 1991-2020, so the gap averages near zero there by construction; what matters is the recent run of years.
     fu = sorted(MAM_UNITS & set(E5_WIDE.index) & set(mm.index))
-    gap = (100 * E5_WIDE.loc[fu].div(E5_WIDE.loc[fu, CLIM].mean(axis=1), axis=0)
-           - 100 * mm.loc[fu].div(mm.loc[fu, CLIM].mean(axis=1), axis=0)).mean()
-    era5_gap = {k: round(float(gap.loc[a:b].mean()), 1) for k, (a, b) in
-                {"1989-2020": (1989, 2020), "2021-2025": (2021, 2025), "2026": (2026, 2026)}.items()}
+    gz = (100 * E5_WIDE.loc[fu].div(E5_WIDE.loc[fu, CLIM].mean(axis=1), axis=0)
+          - 100 * mm.loc[fu].div(mm.loc[fu, CLIM].mean(axis=1), axis=0))
+    gap = gz.mean().dropna()
+    run_start = YEAR - 1  # first year of the run of negative yearly gaps that ends in YEAR-1
+    while run_start - 1 in gap.index and gap[run_start - 1] < 0:
+        run_start -= 1
+    era5_gap = dict(
+        run_start=int(run_start) if gap[YEAR - 1] < 0 else None,
+        run_mean=round(float(gap.loc[run_start:YEAR - 1].mean()), 1),
+        min_before=round(float(gap.loc[:run_start - 1].rolling(5).mean().min()), 1),
+        y2026_median=round(float(gz[YEAR].median()), 1), y2026_neg=int((gz[YEAR] < 0).sum()), n=len(fu),
+        mm_clim=dict(era5=round(float(E5_WIDE.loc[fu, CLIM].mean(axis=1).mean())), chirps=round(float(mm.loc[fu, CLIM].mean(axis=1).mean()))),
+    )
 else:
     print("no", e5_path, "yet: ERA5 map left empty; run mam_era5_units.py and build again")
 
@@ -248,6 +291,13 @@ out = dict(
     regions=roundgeo(dict(type="FeatureCollection", features=adm1_feats)),
     bio_alt=bio_alt,
     era5_gap=era5_gap,
+    split=split,
+    mar_share=mar_share,
+    counts=dict(rain=yearly_counts(mm, 1989, MAM_UNITS), rain_dt=yearly_counts(MM_RES, 1989, MAM_UNITS),
+                fpar_range=yearly_counts(FR_WIDE, 2001, MAM_UNITS), fpar_range_dt=yearly_counts(FR_RES, 2001, MAM_UNITS),
+                fpar_crop=yearly_counts(FC_WIDE, 2001, MAM_UNITS), fpar_crop_dt=yearly_counts(FC_RES, 2001, MAM_UNITS),
+                **({"era5": yearly_counts(E5_WIDE, 1981, MAM_UNITS), "era5_dt": yearly_counts(E5_RES, 1981, MAM_UNITS)}
+                   if E5_WIDE is not None else {})),
 )
 Path(sys.argv[3]).write_text(json.dumps(out, separators=(",", ":")))
 
@@ -268,7 +318,14 @@ for c in ["rain", "rain_dt", "era5", "era5_dt", "fr", "fr_dt", "fc", "fc_dt"]:
     s = fw[c].dropna()
     print(f"{c:8s} n={len(s)}  dry>=5: {(s >= 5).sum():2d}  dry>=10: {(s >= 10).sum():2d}  wet>=5: {(s <= -5).sum():2d}  "
           f"within 3: {(s.abs() < 3).sum():2d}")
-print("biomass May–Jun alternative (1-in-5 low or rarer):", bio_alt, "| ERA5 - CHIRPS gap, % of average:", era5_gap)
+print("biomass May–Jun alternative (1-in-5 or rarer):", bio_alt)
+print("ERA5 - CHIRPS gap, % of average:", era5_gap)
+print("March share of MAM (median over units):", mar_share)
+for k in ["mar", "mar_dt", "am", "am_dt"]:
+    t = split[k]; r = [t[u]["rp"] for u in MAM_UNITS]
+    rec = sum(1 for u in MAM_UNITS if abs(t[u]["rp"]) >= t[u]["n"] + 0.95)
+    below = sum(1 for u in MAM_UNITS if t[u]["v"] is not None and t[u]["v"] < 100)
+    print(f"{k:7s} wet>=5 {sum(x <= -5 for x in r):2d}  dry>=5 {sum(x >= 5 for x in r):2d}  records {rec:2d}  below 100%: {below}")
 print("share<20:", fw[fw.share < 20][["zone", "share"]].to_string(index=False))
 print(fw.sort_values("rain", ascending=False).to_string(index=False))
 print("size KB", round(Path(sys.argv[3]).stat().st_size / 1024))
