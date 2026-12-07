@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ethiopia: OND 2026 rainfall and vegetation check</title>
+<style>
+  :root {
+    --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink2: #666666; --rule: #e2e2e2;
+    --d3: #b8262b; --d2: #e8696a; --d1: #f6b5b0; --n0: #e6e6e6; --w1: #9dc8f7; --w2: #338ced; --w3: #1757ac;
+    --nodata: #ffffff; --outline: #191919; --bar1: #257de0; --bar2: #9dc8f7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c; --rule: #333333;
+      --d3: #e0484c; --d2: #b23a3c; --d1: #6e3132; --n0: #383838; --w1: #24456e; --w2: #2f6fb8; --w3: #5aa2f0;
+      --nodata: #191919; --outline: #efefef; --bar1: #338ced; --bar2: #24456e;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 34px 0 4px; }
+  .sub { color: var(--ink2); margin: 0 0 18px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 18px 0 8px; }
+  .tile { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; }
+  .tile .big { font-size: 22px; font-weight: 600; }
+  .tile .lbl { color: var(--ink2); font-size: 13px; }
+  .card { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 16px; margin-top: 10px; }
+  .maps { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 820px) { .maps { grid-template-columns: 1fr; } }
+  .maphead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .maphead h3 { font-size: 15px; margin: 0; }
+  .cap { color: var(--ink2); font-size: 12.5px; margin: 6px 0 0; }
+  svg { display: block; width: 100%; height: auto; }
+  .zone { stroke: var(--surface); stroke-width: 0.6; }
+  .zone:hover { stroke: var(--ink); stroke-width: 1.4; }
+  .ondline { fill: none; stroke: var(--outline); stroke-width: 1.8; pointer-events: none; }
+  .offhatch { pointer-events: none; }
+  .regline { fill: none; stroke: var(--ink2); stroke-width: 0.6; pointer-events: none; opacity: .7; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; font-size: 12.5px; color: var(--ink2); }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .sw { width: 14px; height: 14px; border-radius: 3px; display: inline-block; border: 1px solid var(--rule); }
+  .swline { width: 18px; height: 0; border-top: 2px solid var(--outline); display: inline-block; }
+  .seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
+  .seg button { font: inherit; font-size: 12.5px; border: 0; background: var(--surface); color: var(--ink2); padding: 3px 10px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--rule); }
+  th { color: var(--ink2); font-weight: 600; font-size: 12.5px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .chip { display: inline-block; min-width: 92px; padding: 1px 7px; border-radius: 4px; font-size: 12.5px; }
+  #tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--rule);
+         border-radius: 6px; padding: 7px 9px; font-size: 12.5px; box-shadow: 0 2px 8px rgba(0,0,0,.15); display: none; max-width: 260px; z-index: 10; }
+  #tip b { display: block; margin-bottom: 2px; }
+  details { margin-top: 30px; }
+  summary { cursor: pointer; font-weight: 600; }
+  details li { margin: 4px 0; }
+  .axis text { fill: var(--ink2); font-size: 11px; }
+  .axis line, .axis path { stroke: var(--rule); }
+  .lab { fill: var(--ink); font-size: 11.5px; }
+</style>
+<style>
+  .fwline { fill: none; stroke: var(--outline); stroke-width: 1.8; pointer-events: none; }
+  .lab { paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+  .scroll { max-height: 560px; overflow: auto; }
+  .scroll thead th { position: sticky; top: 0; background: var(--surface); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ethiopia: rainfall and vegetation in the JJAS 2026 season</h1>
+  <p class="sub">June–September 2026, all observed. CHIRPS final for all four months; JRC ASAP rain and vegetation; FAO crop stress index to 21–30 November. Checked 4 December 2026.</p>
+
+  <p id="summary"></p>
+  <div class="tiles" id="tiles"></div>
+
+  <h2>Return periods by zone</h2>
+  <p class="sub">Black outline: the 83 JJAS framework zones. Grey hatching: June–September brings under 20% of annual rain (1991–2020), so it is not a main rainy season there. Hover a zone for values.</p>
+  <div class="maps">
+    <div class="card">
+      <div class="maphead"><h3>Rainfall, June–September total</h3></div>
+      <div id="map-rain"></div>
+    </div>
+    <div class="card">
+      <div class="maphead"><h3>Biomass, August–September (FPAR)</h3>
+        <div class="seg" role="group" aria-label="Land cover">
+          <button data-lc="range" aria-pressed="true">Rangeland</button><button data-lc="crop" aria-pressed="false">Cropland</button>
+        </div>
+      </div>
+      <div id="map-bio"></div>
+    </div>
+  </div>
+  <div class="legend" id="legend"></div>
+  <p class="cap">Return period = how often a season this dry (red) or this wet (blue) occurs, from the zone's own record (rain 1989–2026, biomass 2001–2026). "Driest of N years" means 2026 is the lowest in the record. Source: JRC ASAP indicator statistics. White: no matching ASAP unit. The boundaries and names shown and the designations used on these maps do not imply official endorsement or acceptance by the United Nations.</p>
+
+  <h2>June–September rainfall in the JJAS zones, 1981–2026</h2>
+  <div class="card">
+    <div id="chart"></div>
+    <p class="cap" id="chartcap"></p>
+  </div>
+
+  <h2>The same season in other rain products</h2>
+  <div class="card">
+    <table id="prod"></table>
+    <p class="cap" id="prodcap"></p>
+  </div>
+
+  <h2>JJAS framework zones</h2>
+  <div class="card">
+    <div class="scroll"><table id="zt"></table></div>
+    <p class="cap">Zones as in the framework list (2021 boundaries). Rain and biomass from JRC ASAP units of the same names. Rows sorted from driest rain, then by percentage of average.</p>
+  </div>
+
+  <h2>FAO Agricultural Stress Index, main-season crops</h2>
+  <div class="card">
+    <table id="asi"></table>
+    <p class="cap" id="asicap"></p>
+  </div>
+
+  <details id="method">
+    <summary>Method and caveats</summary>
+    <ul>
+      <li><b>Return periods:</b> Weibull, (n + 1) / rank. Ranked from the driest when the 2026 value is at or below the median, otherwise from the wettest. When 2026 is the lowest value in the record, the page says "driest of N years" instead of a return period, since the record cannot show how rare it is.</li>
+      <li><b>Rain map and zone table:</b> JRC ASAP dekadal rainfall (CHIRPS) on the rangeland mask, summed over the 12 June–September dekads per unit and ranked against 1989–2025. Percentages are against 1991–2020.</li>
+      <li><b>Biomass:</b> JRC ASAP FPAR z-score (MODIS), averaged over the six August–September dekads and ranked against 2001–2025. Cropland uses the year-round crop mask. Using 21–30 September alone gives <span id="bioalt"></span> instead. JRC normalises FPAR against the full record, so a long-term greening trend in a zone pushes its 2026 z-score up.</li>
+      <li><b>Bar chart:</b> CHIRPS dekadal rain per zone from WFP's subnational dataset on HDX, averaged over the WFP units that carry JJAS framework zone codes, weighted by area. WFP's units use older zone boundaries.</li>
+      <li><b>Other products:</b> 0.5° monthly grids from the team's precipitation intercomparison (ds-precip-intercomparison), over the <span id="ncells"></span> grid cells whose centres fall in the JJAS zones, weighted by area. September is not in those grids yet, and GPCC Monitoring ends in July. CHIRPS v2 and v3 share most of their station input, so they do not confirm each other. ERA5's driest June–August seasons over these zones are mostly recent years (2026, 2023, 2021), in line with ERA5 running dry over Africa lately. IMERG Late has run about 5% wetter than IMERG Final since 2022, which would make 2026 look less dry in its own record. GPCC has a gauge in <span id="gauges"></span> of the cells. The CPC gauge analysis is left out because its record over Ethiopia is erratic.</li>
+      <li><b>Framework context:</b> the JJAS window triggers on SEAS5 forecasts issued in April or May; this page shows what was observed. The framework notebooks also track how many of the 83 zones have observed rain at 1-in-5 dry or rarer (with ERA5, highlighted at 50 zones). That column is for monitoring and is not part of the trigger.</li>
+      <li><b>Hatching:</b> JJAS share of 1991–2020 annual rain from JRC ASAP dekadal rainfall per unit. Guji (<span id="shG"></span>%) is the framework zone below the 20% line. In the southern zones (Alle, Konso, Gamo, South Omo and others) June–September is a secondary season, 21–38% of annual rain.</li>
+      <li><b>Maps:</b> ASAP units (GAUL) joined by name to the 2025 COD zones. Zones created after the GAUL boundaries take their parent unit's values.</li>
+      <li><b>FAO ASI:</b> GIEWS ASIS country data, season 1 (main season) cropland, region level, dekad 21–30 November.</li>
+    </ul>
+  </details>
+</main>
+<div id="tip"></div>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent);
+const tip = document.getElementById('tip');
+
+// ----- classes -----
+const CLASSES = [
+  {k: 'd3', lbl: 'Dry, 1-in-10 yrs or rarer', test: r => r >= 10},
+  {k: 'd2', lbl: 'Dry, 1-in-5 to 10', test: r => r >= 5 && r < 10},
+  {k: 'd1', lbl: 'Dry, 1-in-3 to 5', test: r => r >= 3 && r < 5},
+  {k: 'n0', lbl: 'Within 1-in-3 either way', test: r => Math.abs(r) < 3},
+  {k: 'w1', lbl: 'Wet, 1-in-3 to 5', test: r => r <= -3 && r > -5},
+  {k: 'w2', lbl: 'Wet, 1-in-5 to 10', test: r => r <= -5 && r > -10},
+  {k: 'w3', lbl: 'Wet, 1-in-10 yrs or rarer', test: r => r <= -10},
+];
+const cls = rp => rp == null ? null : CLASSES.find(c => c.test(rp));
+// rec = {rp, n}; rank 1 (rp = n + 1) is written as "driest/wettest of n years"
+const rpText = rec => {
+  if (!rec) return 'no data';
+  const a = Math.abs(rec.rp), side = rec.rp > 0 ? 'dry' : 'wet';
+  if (a < 1.05) return 'median';
+  if (rec.n && a >= rec.n + 0.95) return `${side === 'dry' ? 'driest' : 'wettest'} of ${rec.n} yrs`;
+  return `1-in-${a.toFixed(1)} yrs ${side}`;
+};
+
+document.getElementById('legend').innerHTML = CLASSES.map(c =>
+  `<span><i class="sw" style="background:var(--${c.k})"></i>${c.lbl}</span>`).join('') +
+  `<span><i class="swline"></i>JJAS framework zones</span>` +
+  `<span><i class="sw" style="background:repeating-linear-gradient(45deg,#8a8a8a 0 1.5px,transparent 1.5px 5px)"></i>JJAS under 20% of annual rain</span>`;
+const SH = D.asap.share, OFF = u => u && SH[u] != null && SH[u] < 20;
+
+// ----- projection -----
+const feats = D.zones.features;
+let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
+const eachPt = (g, f) => {
+  const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+  polys.forEach(p => p.forEach(ring => ring.forEach(f)));
+};
+feats.forEach(ft => eachPt(ft.geometry, ([x, y]) => { minx = Math.min(minx, x); maxx = Math.max(maxx, x); miny = Math.min(miny, y); maxy = Math.max(maxy, y); }));
+const kx = Math.cos((miny + maxy) / 2 * Math.PI / 180);
+const W = 520, S = W / ((maxx - minx) * kx), H = Math.round((maxy - miny) * S) + 4;
+const px = ([x, y]) => [((x - minx) * kx * S).toFixed(1), ((maxy - y) * S + 2).toFixed(1)];
+const pathOf = g => {
+  const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+  return polys.map(p => p.map(ring => 'M' + ring.map(px).join('L') + 'Z').join('')).join('');
+};
+feats.forEach(f => f._d = pathOf(f.geometry));
+const regPaths = D.regions.features.map(f => pathOf(f.geometry));
+const fwPath = pathOf(D.fw_outline);
+
+function drawMap(el, getRec, title, valText) {
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}"><defs><pattern id="hatch-${el.id}" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)"><rect width="1.3" height="5" fill="#8a8a8a"></rect></pattern></defs>`;
+  feats.forEach((f, i) => {
+    const rec = getRec(f.properties.unit);
+    const c = rec ? cls(rec.rp) : null;
+    s += `<path class="zone" data-i="${i}" d="${f._d}" fill="${c ? `var(--${c.k})` : 'var(--nodata)'}"${OFF(f.properties.unit) ? ' fill-opacity="0.45"' : ''}></path>`;
+  });
+  feats.forEach(f => { if (OFF(f.properties.unit)) s += `<path class="offhatch" d="${f._d}" fill="url(#hatch-${el.id})"></path>`; });
+  regPaths.forEach(d => s += `<path class="regline" d="${d}"></path>`);
+  s += `<path class="fwline" d="${fwPath}" fill-rule="evenodd"></path>`;
+  s += '</svg>';
+  el.innerHTML = s;
+  el.querySelectorAll('.zone').forEach(p => {
+    p.addEventListener('mousemove', e => {
+      const f = feats[+p.dataset.i], pr = f.properties, rec = getRec(pr.unit);
+      const unitNote = pr.unit && pr.unit.toLowerCase() !== pr.name.toLowerCase() ? `<br><span style="color:var(--ink2)">ASAP unit: ${pr.unit}</span>` : '';
+      tip.innerHTML = `<b>${pr.name}</b>${pr.region}${pr.fw ? ' · JJAS zone' : ''}${unitNote}<br>` +
+        (rec ? `${rpText(rec)} (${valText(rec)})` : 'No matching ASAP unit') +
+        (pr.unit && SH[pr.unit] != null ? `<br><span style="color:var(--ink2)">JJAS = ${SH[pr.unit].toFixed(0)}% of annual rain</span>` : '');
+      tip.style.display = 'block';
+      tip.style.left = Math.min(e.clientX + 14, innerWidth - 270) + 'px';
+      tip.style.top = (e.clientY + 14) + 'px';
+    });
+    p.addEventListener('mouseleave', () => tip.style.display = 'none');
+  });
+}
+drawMap(document.getElementById('map-rain'), u => D.asap.rain[u], 'Rainfall return period map', r => `${r.v.toFixed(0)}% of average`);
+let lc = 'range';
+const drawBio = () => drawMap(document.getElementById('map-bio'), u => (lc === 'range' ? D.asap.fpar_range : D.asap.fpar_crop)[u], 'Biomass return period map', r => `z = ${r.v.toFixed(2)}`);
+drawBio();
+document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
+  lc = b.dataset.lc;
+  document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  drawBio();
+}));
+
+// ----- tiles -----
+const C = D.chirps, A = D.asap;
+const FW = D.fw_zones.map(z => z.unit);
+const nFW = FW.length;
+const cnt = (tab, t) => FW.filter(u => tab[u] && tab[u].rp >= t).length;
+// share of years at 1-in-5 or rarer by construction, given the record length
+const expected = tab => { const n = tab[FW[0]].n; return Math.round(Math.floor((n + 1) / 5) / n * nFW); };
+const P = D.products.rows, lo = Math.min(...P.map(r => r.rp)), nRank1 = P.filter(r => r.rank === 1).length;
+const ord = k => (k % 10 === 1 && k !== 11) ? 'st' : (k % 10 === 2 && k !== 12) ? 'nd' : (k % 10 === 3 && k !== 13) ? 'rd' : 'th';
+const asiTop = D.asi.rows.filter(r => r.asi > 0).sort((a, b) => a.rank - b.rank).slice(0, 3);
+document.getElementById('tiles').innerHTML = [
+  [`driest of ${C.n_years} yrs`, `JJAS zones, June–September rain: ${C.pct}% of the 1991–2020 average (CHIRPS, final)`],
+  [`1-in-${lo.toFixed(0)} dry to driest`, `CHIRPS (v2 and v3) and ERA5 rank June–August 2026 the driest since 1981; IMERG (June–August) and GPCC gauges (June–July) put it at 1-in-${lo.toFixed(0)} to 1-in-${Math.max(...P.filter(r => r.rank > 1).map(r => r.rp)).toFixed(0)} dry (table below)`],
+  [`${cnt(A.rain, 5)} of ${nFW}`, `JJAS zones with June–September rain dry at 1-in-5 yrs or rarer (about ${expected(A.rain)} in a typical year)`],
+  [`${cnt(A.fpar_range, 5)} / ${cnt(A.fpar_crop, 5)} of ${nFW}`, `JJAS zones with rangeland / cropland biomass low at 1-in-5 yrs or rarer, August–September (about ${expected(A.fpar_range)} in a typical year)`],
+  [`${asiTop[0].rank}${ord(asiTop[0].rank)} to ${asiTop[2].rank}${ord(asiTop[2].rank)} of ${asiTop[0].n}`, `most stressed main season since ${asiTop[0].first} (FAO crop stress index): ${asiTop.map(r => `${r.region} ${r.rank}${ord(r.rank)}`).join(', ')}`],
+].map(([b, l]) => `<div class="tile"><div class="big">${b}</div><div class="lbl">${l}</div></div>`).join('');
+
+document.getElementById('summary').textContent =
+  'June–September rain in the JJAS zones was the lowest since 1981 in CHIRPS. Other rain products agree the season was dry but differ on how dry: ERA5 also ranks June–August the driest, though ERA5 has run dry over Africa in recent years, while IMERG (June–August) and the GPCC gauge analysis (June–July) put it at about 1-in-5 to 1-in-6 years dry. Biomass was low in Tigray, Afar, eastern Oromia (Arsi, West Arsi, the Hararghes) and the south (Sidama, Wolayita, Gamo, Gofa, West Guji). In the wetter western and north-western highlands (the Wellegas, Jimma, North and Central Gondar, West Gojam), cropland biomass showed no deficit despite the low rain. FAO’s main-season crop stress index is highest in Tigray (29% of cropland, 9th most stressed of 43 years). In Benishangul-Gumuz, SNNPR and Oromia it is the 2nd to 4th highest since 1984, at 5–13% of cropland.';
+
+// ----- method fill-ins -----
+(function () {
+  document.getElementById('bioalt').textContent = '38 (rangeland) and 33 (cropland) zones at 1-in-5 or rarer';
+  document.getElementById('ncells').textContent = D.products.n_cells;
+  const g = D.products.gpcc_cells_with_gauge;
+  document.getElementById('gauges').textContent = `${g['2026-06']} (June) and ${g['2026-07']} (July)`;
+  document.getElementById('shG').textContent = SH['Guji'].toFixed(0);
+})();
+
+// ----- bar chart -----
+(function () {
+  const el = document.getElementById('chart');
+  const s = C.series, n = s.length;
+  const W2 = 1040, H2 = 280, m = {l: 44, r: 10, t: 14, b: 26};
+  const iw = W2 - m.l - m.r, ih = H2 - m.t - m.b;
+  const ymax = Math.ceil(Math.max(...s.map(d => d.jjas)) / 100) * 100;
+  const y = v => m.t + ih - v / ymax * ih;
+  const bw = iw / n, gap = 2, w = bw - gap;
+  let g = `<svg viewBox="0 0 ${W2} ${H2}" role="img" aria-label="June-September rainfall by year">`;
+  g += '<g class="axis">';
+  for (let v = 0; v <= ymax; v += 100) g += `<line x1="${m.l}" x2="${W2 - m.r}" y1="${y(v)}" y2="${y(v)}"></line><text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  s.forEach((d, i) => { if ((d.year % 5 === 0 && d.year !== 2025) || d.year === 2026) g += `<text x="${m.l + i * bw + bw / 2}" y="${H2 - 8}" text-anchor="middle">${d.year}</text>`; });
+  g += '</g>';
+  s.forEach((d, i) => {
+    const x = m.l + i * bw + gap / 2;
+    g += `<g class="bar" data-i="${i}">`;
+    g += `<rect x="${x}" y="${y(d.jjas)}" width="${w}" height="${y(0) - y(d.jjas)}" fill="${d.year === 2026 ? 'var(--d3)' : 'var(--bar1)'}"></rect>`;
+    g += `<rect x="${m.l + i * bw}" y="${m.t}" width="${bw}" height="${ih}" fill="transparent"></rect>`;
+    g += '</g>';
+  });
+  g += `<line x1="${m.l}" x2="${W2 - m.r}" y1="${y(C.clim)}" y2="${y(C.clim)}" stroke="var(--ink)" stroke-dasharray="4 3" stroke-width="1"></line>`;
+  g += `<text class="lab" x="${m.l + 4}" y="${y(C.clim) - 5}">1991–2020 average, ${C.clim.toFixed(0)} mm</text>`;
+  const last = s[n - 1];
+  g += `<text class="lab" x="${m.l + (n - 1) * bw + bw / 2}" y="${y(Math.max(...s.slice(-6).map(d => d.jjas))) - 8}" text-anchor="end">2026: ${last.jjas.toFixed(0)} mm</text>`;
+  g += `<text class="axis" x="${m.l}" y="${m.t - 2}" style="fill:var(--ink2);font-size:11px">mm</text>`;
+  g += '</svg>';
+  el.innerHTML = g;
+  el.querySelectorAll('.bar').forEach(b => {
+    b.addEventListener('mousemove', e => {
+      const d = s[+b.dataset.i];
+      tip.innerHTML = `<b>${d.year}</b>June–September: ${d.jjas.toFixed(0)} mm (${(100 * d.jjas / C.clim).toFixed(0)}% of average)`;
+      tip.style.display = 'block';
+      tip.style.left = Math.min(e.clientX + 14, innerWidth - 270) + 'px';
+      tip.style.top = (e.clientY + 14) + 'px';
+    });
+    b.addEventListener('mouseleave', () => tip.style.display = 'none');
+  });
+  document.getElementById('chartcap').textContent =
+    `CHIRPS, area-weighted mean over the ${C.n_units} WFP units that carry JJAS framework zone codes. 2026 in red.`;
+})();
+
+// ----- product table -----
+(function () {
+  const rows = D.products.rows;
+  let h = `<thead><tr><th>Product</th><th>Months</th><th class="num">2026, mm</th><th class="num">% of average</th><th>Return period</th><th class="num">Rank (1 = driest)</th></tr></thead><tbody>`;
+  rows.forEach(r => {
+    h += `<tr><td>${r.product}</td><td>${r.months}</td><td class="num">${r.mm}</td><td class="num">${r.pct}%</td><td>${chip({rp: r.rp, n: r.n})}</td><td class="num">${r.rank} of ${r.n} (from ${r.first})</td></tr>`;
+  });
+  document.getElementById('prod').innerHTML = h + '</tbody>';
+  document.getElementById('prodcap').textContent = `Area-weighted over the JJAS zones. Average = 1991–2020 (IMERG: 1998–2020). The bar chart above uses CHIRPS from WFP's dataset and covers all four months.`;
+})();
+
+// ----- zone table -----
+function chip(rec) {
+  if (!rec) return '–'; const c = cls(rec.rp);
+  const dark = ['d3', 'w2', 'w3'].includes(c.k);
+  return `<span class="chip" style="background:var(--${c.k});${dark ? 'color:#fff' : ''}">${rpText(rec)}</span>`;
+}
+(function () {
+  const rows = D.fw_zones.map(z => ({z, r: A.rain[z.unit], b: A.fpar_range[z.unit], c: A.fpar_crop[z.unit]}))
+    .sort((a, b) => (b.r ? b.r.rp : -99) - (a.r ? a.r.rp : -99) || (a.r ? a.r.v : 999) - (b.r ? b.r.v : 999));
+  let h = `<thead><tr><th>Zone</th><th>Region</th><th>Rain, return period</th><th class="num">% of average</th><th>Rangeland biomass</th><th>Cropland biomass</th><th class="num">JJAS share of annual rain</th></tr></thead><tbody>`;
+  rows.forEach(({z, r, b, c}) => {
+    h += `<tr><td>${z.name}</td><td>${z.region}</td><td>${chip(r)}</td><td class="num">${r ? r.v.toFixed(0) + '%' : '–'}</td><td>${chip(b)}</td><td>${chip(c)}</td><td class="num">${SH[z.unit] != null ? SH[z.unit].toFixed(0) + '%' : '–'}</td></tr>`;
+  });
+  document.getElementById('zt').innerHTML = h + '</tbody>';
+})();
+
+// ----- ASI table -----
+(function () {
+  const AS = D.asi;
+  let h = `<thead><tr><th>Region</th><th class="num">Crop area under stress, 2026</th><th class="num">Median, ${AS.rows[0].first}–2025</th><th>Rank among ${AS.rows[0].n} years (1 = most stressed)</th></tr></thead><tbody>`;
+  AS.rows.slice().sort((a, b) => (a.asi === 0) - (b.asi === 0) || a.rank - b.rank).forEach(r => {
+    h += `<tr><td>${r.region}</td><td class="num">${r.asi.toFixed(1)}%</td><td class="num">${r.median.toFixed(1)}%</td><td>${r.asi === 0 ? 'no stress' : r.rank + ' of ' + r.n}</td></tr>`;
+  });
+  document.getElementById('asi').innerHTML = h + '</tbody>';
+  document.getElementById('asicap').textContent = `Main (meher) season, dekad starting ${AS.date}. Regions as in FAO's data (SNNPR = the former Southern Nations region). Somali is left out (very little cropland).`;
+})();
+</script>
+</body>
+</html>
