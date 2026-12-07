@@ -214,7 +214,7 @@ if e5_path.exists():
     era5_gap = dict(
         run_start=int(run_start) if gap[YEAR - 1] < 0 else None,
         run_mean=round(float(gap.loc[run_start:YEAR - 1].mean()), 1),
-        min_before=round(float(gap.loc[:run_start - 1].rolling(5).mean().min()), 1),
+        min_before=(lambda r: None if pd.isna(r) else round(float(r), 1))(gap.loc[:run_start - 1].rolling(5).mean().min()),
         y2026_median=round(float(gz[YEAR].median()), 1), y2026_neg=int((gz[YEAR] < 0).sum()), n=len(fu),
         mm_clim=dict(era5=round(float(E5_WIDE.loc[fu, CLIM].mean(axis=1).mean())), chirps=round(float(mm.loc[fu, CLIM].mean(axis=1).mean()))),
     )
