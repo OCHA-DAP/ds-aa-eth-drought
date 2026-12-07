@@ -62,34 +62,56 @@ def rp_table(wide, start_year, pct=False, clim=CLIM):
     return out
 
 
+def line_departures(years, values, year_new):
+    """Straight line fitted to (years, values); departures put on one scale for ranking.
+    The fitted years' departures are shrunk by the fit (variance factor 1 - h) and the new year's is an
+    extrapolation (1 + h), so each is divided by the square root of its factor. Returns the scaled
+    departures of the fitted years, the scaled and plain departure of the new year (given its value
+    later), the line's value in year_new and the slope."""
+    x = np.asarray(years, float); y = np.asarray(values, float); n = len(x)
+    b, a = np.polyfit(x, y, 1)
+    sxx = ((x - x.mean()) ** 2).sum()
+    h = 1 / n + (x - x.mean()) ** 2 / sxx
+    h_new = 1 / n + (year_new - x.mean()) ** 2 / sxx
+    scaled = (y - (a + b * x)) / np.sqrt(1 - h)
+    return scaled, np.sqrt(1 + h_new), a + b * year_new, b
+
+
 def detrend(wide, start_year):
     """Per row, a straight line fitted to start_year..YEAR-1 (2026 left out so the dry year doesn't pull the line).
-    Returns the residuals for every year (2026 included), the line's YEAR value and its slope, per row."""
+    Returns departures from the line on one scale for ranking (every year, 2026 included), the plain 2026
+    departure, the line's YEAR value and its slope, per row."""
     w = wide.loc[:, start_year:YEAR]
     res = w * np.nan
-    fit26, slope = {}, {}
+    plain26, fit26, slope = {}, {}, {}
     for u, row in w.iterrows():
-        h = row.loc[: YEAR - 1].dropna()
-        if len(h) < 10:
+        hist = row.loc[: YEAR - 1].dropna()
+        if len(hist) < 10:
             continue
-        b, a = np.polyfit(h.index.values.astype(float), h.values, 1)
-        res.loc[u] = row.values - (a + b * row.index.values.astype(float))
-        fit26[u], slope[u] = a + b * YEAR, b
-    return res, fit26, slope
+        sc, k_new, f26, b = line_departures(hist.index.values, hist.values, YEAR)
+        res.loc[u, hist.index] = sc
+        if np.isfinite(row.get(YEAR, np.nan)):
+            plain26[u] = row[YEAR] - f26
+            res.loc[u, YEAR] = plain26[u] / k_new
+        fit26[u], slope[u] = f26, b
+    return res, plain26, fit26, slope
 
 
 def rp_table_dt(wide, start_year, pct=False):
-    """As rp_table, on departures from each row's trend. v = % of the trend's YEAR value if pct, else the departure."""
-    res, fit26, _ = detrend(wide, start_year)
+    """As rp_table, on departures from each row's trend. v = % of the trend's YEAR value if pct, else the
+    plain departure. No percentage where the line has fallen below half the 1991-2020 mean (ERA5 in the
+    south-east, for example), since a percentage of it means little."""
+    res, plain26, fit26, _ = detrend(wide, start_year)
     out = {}
     for u, row in res.iterrows():
-        if u not in fit26 or not np.isfinite(row.get(YEAR, np.nan)):
+        if u not in plain26:
             continue
         rp, n = signed_rp(row.loc[: YEAR - 1].values, row[YEAR])
         if pct:
-            v = 100 * wide.loc[u, YEAR] / fit26[u] if fit26[u] > 0 else None
+            ok = fit26[u] > 0.5 * wide.loc[u, CLIM].mean()
+            v = 100 * wide.loc[u, YEAR] / fit26[u] if ok else None
         else:
-            v = row[YEAR]
+            v = plain26[u]
         out[u] = dict(v=None if v is None else round(float(v), 2), rp=rp, n=n)
     return out, res
 
@@ -220,17 +242,19 @@ chirps = dict(
     n_years=int(len(yr)),
     versions=sorted(r[(r.year == YEAR) & r.md.isin(JJAS_DEK)].version.unique().tolist()),
 )
-# trend removed: line fitted to 1981..YEAR-1; the chart shows each year shifted to the line's 2026 level
-b, a0 = np.polyfit(yr.loc[: YEAR - 1].index.values.astype(float), yr.loc[: YEAR - 1].values, 1)
-f26 = a0 + b * YEAR
-res = yr - (a0 + b * yr.index.values.astype(float))
-adj = res + f26
+# trend removed: line fitted to 1981..YEAR-1, ranked on the scaled departures; the chart shows each year
+# shifted to the line's 2026 level (plain departures)
+hist = yr.loc[: YEAR - 1]
+sc, k_new, f26, b = line_departures(hist.index.values, hist.values, YEAR)
+sc = pd.Series(sc, index=hist.index)
+sc[YEAR] = (yr[YEAR] - f26) / k_new
+adj = yr - b * (yr.index.values - YEAR)
 chirps["dt"] = dict(
     series=[dict(year=int(y), jjas=round(float(v), 1)) for y, v in adj.items()],
-    rp=signed_rp(res.loc[: YEAR - 1].values, res[YEAR])[0],
-    rank_driest=int((res <= res[YEAR]).sum()), n_years=int(len(res)),
+    rp=signed_rp(sc.loc[: YEAR - 1].values, sc[YEAR])[0],
+    rank_driest=int((sc <= sc[YEAR]).sum()), n_years=int(len(sc)),
     trend26=round(float(f26), 1), pct=round(float(100 * yr[YEAR] / f26)), slope10=round(float(10 * b), 1),
-    prev_low=dict(year=int(res.loc[: YEAR - 1].idxmin()), mm=round(float(adj.loc[: YEAR - 1].min()), 1)),
+    prev_low=dict(year=int(sc.loc[: YEAR - 1].idxmin()), mm=round(float(adj[int(sc.loc[: YEAR - 1].idxmin())]), 1)),
 )
 
 # ---------- FAO ASI (main-season crops, region) ----------
