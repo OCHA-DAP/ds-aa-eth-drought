@@ -10,6 +10,7 @@ _targets/*
 data/*
 *.html
 !pages/**/*.html
+!exploration/season_checks_2026/*.html
 venv/*
 .vscode
 

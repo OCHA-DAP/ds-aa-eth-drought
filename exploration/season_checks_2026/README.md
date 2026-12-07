@@ -1,0 +1,55 @@
+# 2026 season checks (JJAS and OND)
+
+Scripts that build the two season-check pages on the Pages site:
+
+- <https://ocha-dap.github.io/ds-aa-eth-drought/jjas-2026/>: June–September 2026
+- <https://ocha-dap.github.io/ds-aa-eth-drought/ond-2026/>: October–December 2026
+
+Each page is one self-contained HTML file. A build script writes `data.json`, which is
+inlined into the template's `__DATA__` placeholder (escape `</` as `<\/`). The result is
+saved as `pages/<name>/index.html`, with the "← Ethiopia drought AA" link added as the first
+element inside `<body>`.
+
+The downloaded inputs are not committed. Run any Python that reads them with `python -I`,
+for example `uv run --no-project -q --with pandas --with shapely python -I <script> ...`.
+
+## Inputs (all in one download directory, `<dl>`)
+
+| File | Source |
+|---|---|
+| `asap_rain_range.csv` | JRC ASAP export, dekadal rainfall: `https://agricultural-production-hotspots.ec.europa.eu/export/rum/export.php?gaul_level=2&country_id=61&variable_id=10&class_id=2&classesset_id=2&sensor_id=4` |
+| `asap_spi3_range.csv` | same, SPI-3: `variable_id=40&class_id=2&classesset_id=2&sensor_id=4` |
+| `asap_zfpar_range.csv` | same, FPAR z-score, rangeland: `variable_id=220&class_id=2&classesset_id=2&sensor_id=3` |
+| `asap_zfpar_crop.csv` | same, FPAR z-score, cropland: `variable_id=220&class_id=1&classesset_id=2&sensor_id=3` |
+| `rain.csv` | WFP subnational CHIRPS on HDX (`eth-rainfall-subnational`, `eth-rainfall-subnat-full.csv`) |
+| `ndvi.csv` | WFP subnational NDVI on HDX (`eth-ndvi-subnational`); used only by `ond_all_zones.py` |
+| `fao_asi_s1.csv` | FAO GIEWS ASIS: `https://www.fao.org/giews/earthobservation/asis/data/country/ETH/MAP_ASI/DATA/ASI_Dekad_Season1_data.csv` |
+| `cod/eth_admin1.geojson`, `cod/eth_admin2.geojson` | COD-AB Ethiopia on HDX (`cod-ab-eth`, 2025 boundaries) |
+
+The ASAP server takes 45–60 s per export. Send one request at a time.
+
+Other inputs:
+
+- Framework JJAS zone list: `ds-aa-eth-drought/exploration/Ethiopia JJAS zones.csv` (dev blob, `projects` container).
+- SEAS5 ensemble-mean COGs: `seas5/monthly/processed/precip_em_i{YYYY}-{MM}-01_lt{L}.tif` (prod blob, `raster` container).
+- 0.5° monthly rain grids from `ds-precip-intercomparison` (`cache/packed/*.npz`) for the JJAS product comparison.
+
+## OND page
+
+The scripts expect this layout: `page/data.json`, `out/`.
+
+1. `ond_build_page_data.py <dl> page/data.json` (first run: for the zone outlines; it reads `out/seas5_dec*.json`, so run step 2 and then this again).
+2. `ond_seas5_december.py page/data.json out/seas5_dec_i12.json 12 0` writes the forecast issued 1 December. `ond_seas5_december.py page/data.json out/seas5_dec.json` writes the forecast issued 1 November, which is kept for comparison.
+3. `ond_build_page_data.py <dl> page/data.json`, then inline into `ond_template.html`.
+
+`ond_chirps_zones.py` and `ond_all_zones.py` are the per-zone CHIRPS and country-wide checks behind the page text.
+
+## JJAS page
+
+The scripts expect this layout: `jjas/page/data.json`, `jjas/products.json`.
+
+1. `jjas_build_page_data.py <dl> <jjas_zones.csv> jjas/page/data.json`
+2. `jjas_products.py <packed_dir> jjas/page/data.json jjas/products.json`
+3. `jjas_build_page_data.py` again, so `products.json` is included, then inline into `jjas_template.html`.
+
+`jjas_checks.py` covers GPCC gauge counts, rain against biomass by region, and the biomass window.

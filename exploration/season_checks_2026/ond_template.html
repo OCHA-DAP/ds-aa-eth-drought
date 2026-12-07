@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ethiopia: OND 2026 rainfall and vegetation check</title>
+<style>
+  :root {
+    --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink2: #666666; --rule: #e2e2e2;
+    --d3: #b8262b; --d2: #e8696a; --d1: #f6b5b0; --n0: #e6e6e6; --w1: #9dc8f7; --w2: #338ced; --w3: #1757ac;
+    --nodata: #ffffff; --outline: #191919; --bar1: #257de0; --bar2: #9dc8f7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c; --rule: #333333;
+      --d3: #e0484c; --d2: #b23a3c; --d1: #6e3132; --n0: #383838; --w1: #24456e; --w2: #2f6fb8; --w3: #5aa2f0;
+      --nodata: #191919; --outline: #efefef; --bar1: #338ced; --bar2: #24456e;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 34px 0 4px; }
+  .sub { color: var(--ink2); margin: 0 0 18px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 18px 0 8px; }
+  .tile { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; }
+  .tile .big { font-size: 22px; font-weight: 600; }
+  .tile .lbl { color: var(--ink2); font-size: 13px; }
+  .card { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 16px; margin-top: 10px; }
+  .maps { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 820px) { .maps { grid-template-columns: 1fr; } }
+  .maphead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .maphead h3 { font-size: 15px; margin: 0; }
+  .cap { color: var(--ink2); font-size: 12.5px; margin: 6px 0 0; }
+  svg { display: block; width: 100%; height: auto; }
+  .zone { stroke: var(--surface); stroke-width: 0.6; }
+  .zone:hover { stroke: var(--ink); stroke-width: 1.4; }
+  .ondline { fill: none; stroke: var(--outline); stroke-width: 1.8; pointer-events: none; }
+  .offhatch { pointer-events: none; }
+  .regline { fill: none; stroke: var(--ink2); stroke-width: 0.6; pointer-events: none; opacity: .7; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; font-size: 12.5px; color: var(--ink2); }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .sw { width: 14px; height: 14px; border-radius: 3px; display: inline-block; border: 1px solid var(--rule); }
+  .swline { width: 18px; height: 0; border-top: 2px solid var(--outline); display: inline-block; }
+  .seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
+  .seg button { font: inherit; font-size: 12.5px; border: 0; background: var(--surface); color: var(--ink2); padding: 3px 10px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+  th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--rule); }
+  th { color: var(--ink2); font-weight: 600; font-size: 12.5px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .chip { display: inline-block; min-width: 92px; padding: 1px 7px; border-radius: 4px; font-size: 12.5px; }
+  #tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--rule);
+         border-radius: 6px; padding: 7px 9px; font-size: 12.5px; box-shadow: 0 2px 8px rgba(0,0,0,.15); display: none; max-width: 260px; z-index: 10; }
+  #tip b { display: block; margin-bottom: 2px; }
+  details { margin-top: 30px; }
+  summary { cursor: pointer; font-weight: 600; }
+  details li { margin: 4px 0; }
+  .axis text { fill: var(--ink2); font-size: 11px; }
+  .axis line, .axis path { stroke: var(--rule); }
+  .lab { fill: var(--ink); font-size: 11.5px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ethiopia: rainfall and vegetation in the OND 2026 season</h1>
+  <p class="sub">CHIRPS rain to 30 November; JRC ASAP rain and vegetation to 20 November 2026. December from the SEAS5 forecast issued 1 December. Updated 7 December 2026.</p>
+
+  <p id="summary"></p>
+  <div class="tiles" id="tiles"></div>
+
+  <h2>Return periods by zone</h2>
+  <p class="sub">Black outline: the 19 OND framework zones. Grey hatching: OND brings under 20% of annual rain (1991–2020), so it is not a main rainy season there. Hover a zone for values.</p>
+  <div class="maps">
+    <div class="card">
+      <div class="maphead"><h3>Rainfall, late Aug to 20 Nov (SPI-3)</h3></div>
+      <div id="map-rain"></div>
+    </div>
+    <div class="card">
+      <div class="maphead"><h3>Biomass, 11–20 Nov (FPAR)</h3>
+        <div class="seg" role="group" aria-label="Land cover">
+          <button data-lc="range" aria-pressed="true">Rangeland</button><button data-lc="crop" aria-pressed="false">Cropland</button>
+        </div>
+      </div>
+      <div id="map-bio"></div>
+    </div>
+  </div>
+  <div class="legend" id="legend"></div>
+  <p class="cap">Return period = how often a season this dry (red) or this wet (blue) occurs, from the zone's own record (rain 1989–2026, biomass 2001–2026). Source: JRC ASAP indicator statistics. White: no matching ASAP unit. The boundaries and names shown and the designations used on these maps do not imply official endorsement or acceptance by the United Nations. Cropland uses the year-round crop mask, so some of it is outside its growing season in November.</p>
+
+  <h2>Oct–Dec rainfall in the OND zones, 1981–2026</h2>
+  <div class="card">
+    <div id="chart"></div>
+    <div class="legend">
+      <span><i class="sw" style="background:var(--bar1)"></i>Oct–Nov</span>
+      <span><i class="sw" style="background:var(--bar2)"></i>December</span>
+      <span><i class="sw" style="background:repeating-linear-gradient(45deg,var(--bar2) 0 2px,transparent 2px 5px)"></i>2026 December: SEAS5 forecast issued 1 Dec, calibrated to CHIRPS</span>
+    </div>
+    <p class="cap" id="chartcap"></p>
+  </div>
+
+  <h2>OND framework zones</h2>
+  <div class="card">
+    <table id="zt"></table>
+    <p class="cap">Zones as in the framework list (2021 boundaries). Rain and biomass from JRC ASAP units of the same names. Rows sorted from driest rain. Biomass for 11–20 November.</p>
+  </div>
+
+  <h2>FAO Agricultural Stress Index, main-season crops</h2>
+  <div class="card">
+    <table id="asi"></table>
+    <p class="cap" id="asicap"></p>
+  </div>
+
+  <details id="method">
+    <summary>Method and caveats</summary>
+    <ul>
+      <li><b>Return periods:</b> Weibull, (n + 1) / rank. Ranked from the driest when the 2026 value is at or below the median, otherwise from the wettest. Rank 1 gives the longest return period the record can show.</li>
+      <li><b>Rain map:</b> JRC ASAP SPI-3 on the rangeland mask at the 11–20 November dekad (covers about late August to 20 November), ranked against the same dekad 1989–2025. ASAP's SPI is computed from CHIRPS.</li>
+      <li><b>Biomass map:</b> JRC ASAP FPAR z-score (MODIS, whole land-cover mask), at the 11–20 November dekad, ranked against the same dekad 2001–2025. In the southern OND zones biomass was lower in late October (z −1.1 to −1.7 on cropland) and rose through November. JRC normalises FPAR against the full record, so a long-term trend in a zone shifts its z-scores.</li>
+      <li><b>Bar chart:</b> CHIRPS dekadal rain per zone from WFP's subnational dataset on HDX, averaged over the OND framework zones weighted by area. November is CHIRPS preliminary; final values are due mid-December. WFP's units use older zone boundaries. West Guji, Nogob, Daawa and Derashe are not separate units there, so the chart may not cover them.</li>
+      <li><b>December:</b> SEAS5 ensemble mean, issued 1 December, for December (leadtime 0), averaged over the OND zones. It is calibrated to CHIRPS by quantile mapping: the 2026 forecast's rank among the December-issued forecasts for 1981–2025 is converted to the CHIRPS December amount at the same rank. SEAS5 and CHIRPS December rain correlate at r = <span id="r5"></span> over 1981–2025. Quantile mapping assumes the forecast's rank is right; a regression of CHIRPS on the past forecasts, which allows for forecast error, gives a smaller amount (<span id="reg5"></span>). Neither changes the Oct–Dec return period: any December from <span id="band5"></span> mm gives the same rank. The forecast issued 1 November was at the <span id="nov5"></span>. Hindcasts before 2017 have 25 members and later forecasts 51, which changes how spread out the ensemble means are. December is on average 2–19% of Oct–Dec rain in these zones: with no December rain at all, the Oct–Dec total would still be <span id="zerodec"></span>.</li>
+      <li><b>Hatching:</b> OND share of 1991–2020 annual rain from JRC ASAP dekadal rainfall (CHIRPS) per unit. Fafan (<span id="shF"></span>%) and Erer (<span id="shE"></span>%) are framework OND zones below the 20% line.</li>
+      <li><b>Maps:</b> ASAP units (GAUL) joined by name to the 2025 COD zones. Zones created after the GAUL boundaries take their parent unit's values (for example Ari from South Omo, East Borena from Borena, Kore from Amaro). The 2025 boundaries' Areas 1, 2 and 3 take the values of the Tigray units they lie in (Western, North Western and Southern). Mahi /Zone 6 in Afar has no matching unit.</li>
+      <li><b>FAO ASI:</b> GIEWS ASIS country data, main-season cropland, region level. It does not cover the pastoral OND season.</li>
+    </ul>
+  </details>
+</main>
+<div id="tip"></div>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent);
+const tip = document.getElementById('tip');
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+// ----- classes -----
+const CLASSES = [
+  {k: 'd3', lbl: 'Dry or low, 1-in-10 yrs or rarer', test: r => r >= 10},
+  {k: 'd2', lbl: 'Dry or low, 1-in-5 to 10', test: r => r >= 5 && r < 10},
+  {k: 'd1', lbl: 'Dry or low, 1-in-3 to 5', test: r => r >= 3 && r < 5},
+  {k: 'n0', lbl: 'Within 1-in-3 either way', test: r => Math.abs(r) < 3},
+  {k: 'w1', lbl: 'Wet or high, 1-in-3 to 5', test: r => r <= -3 && r > -5},
+  {k: 'w2', lbl: 'Wet or high, 1-in-5 to 10', test: r => r <= -5 && r > -10},
+  {k: 'w3', lbl: 'Wet or high, 1-in-10 yrs or rarer', test: r => r <= -10},
+];
+const cls = rp => rp == null ? null : CLASSES.find(c => c.test(rp));
+// n = number of years ranked (2026 included); rank 1 (|rp| = n + 1) is written as "driest/wettest of n years"
+// bio = true for biomass: "low/high" and "lowest/highest" instead of "dry/wet"
+const rpText = (rp, n, bio) => {
+  if (rp == null) return 'no data';
+  const a = Math.abs(rp), lowSide = rp > 0;
+  if (a < 1.05) return 'median';
+  if (n && a >= n + 0.95) return `${bio ? (lowSide ? 'lowest' : 'highest') : (lowSide ? 'driest' : 'wettest')} of ${n} yrs`;
+  return `1-in-${a.toFixed(1)} yrs ${bio ? (lowSide ? 'low' : 'high') : (lowSide ? 'dry' : 'wet')}`;
+};
+
+document.getElementById('legend').innerHTML = CLASSES.map(c =>
+  `<span><i class="sw" style="background:var(--${c.k})"></i>${c.lbl}</span>`).join('') +
+  `<span><i class="swline"></i>OND framework zone</span>` +
+  `<span><i class="sw" style="background:repeating-linear-gradient(45deg,#8a8a8a 0 1.5px,transparent 1.5px 5px)"></i>OND under 20% of annual rain</span>`;
+const SH = D.asap.share, OFF = u => u && SH[u] != null && SH[u] < 20;
+
+// ----- projection -----
+const feats = D.zones.features;
+let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
+const eachPt = (g, f) => {
+  const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+  polys.forEach(p => p.forEach(ring => ring.forEach(f)));
+};
+feats.forEach(ft => eachPt(ft.geometry, ([x, y]) => { minx = Math.min(minx, x); maxx = Math.max(maxx, x); miny = Math.min(miny, y); maxy = Math.max(maxy, y); }));
+const kx = Math.cos((miny + maxy) / 2 * Math.PI / 180);
+const W = 520, S = W / ((maxx - minx) * kx), H = Math.round((maxy - miny) * S) + 4;
+const px = ([x, y]) => [((x - minx) * kx * S).toFixed(1), ((maxy - y) * S + 2).toFixed(1)];
+const pathOf = g => {
+  const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+  return polys.map(p => p.map(ring => 'M' + ring.map(px).join('L') + 'Z').join('')).join('');
+};
+feats.forEach(f => f._d = pathOf(f.geometry));
+const regPaths = D.regions.features.map(f => pathOf(f.geometry));
+
+function drawMap(el, getRec, title, bio) {
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}"><defs><pattern id="hatch-${el.id}" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)"><rect width="1.3" height="5" fill="#8a8a8a"></rect></pattern></defs>`;
+  feats.forEach((f, i) => {
+    const rec = getRec(f.properties.unit);
+    const c = rec ? cls(rec.rp) : null;
+    s += `<path class="zone" data-i="${i}" d="${f._d}" fill="${c ? `var(--${c.k})` : 'var(--nodata)'}"${OFF(f.properties.unit) ? ' fill-opacity="0.45"' : ''}></path>`;
+  });
+  feats.forEach(f => { if (OFF(f.properties.unit)) s += `<path class="offhatch" d="${f._d}" fill="url(#hatch-${el.id})"></path>`; });
+  regPaths.forEach(d => s += `<path class="regline" d="${d}"></path>`);
+  feats.filter(f => f.properties.ond).forEach(f => s += `<path class="ondline" d="${f._d}"></path>`);
+  s += '</svg>';
+  el.innerHTML = s;
+  el.querySelectorAll('.zone').forEach(p => {
+    p.addEventListener('mousemove', e => {
+      const f = feats[+p.dataset.i], pr = f.properties, rec = getRec(pr.unit);
+      const unitNote = pr.unit && pr.unit.toLowerCase() !== pr.name.toLowerCase() ? `<br><span style="color:var(--ink2)">ASAP unit: ${pr.unit}</span>` : '';
+      tip.innerHTML = `<b>${pr.name}</b>${pr.region}${pr.ond ? ' · OND zone' : ''}${unitNote}<br>` +
+        (rec ? `${rpText(rec.rp, rec.n, bio)} (z = ${rec.v.toFixed(2)})` : 'No matching ASAP unit') +
+        (pr.unit && SH[pr.unit] != null ? `<br><span style="color:var(--ink2)">OND = ${SH[pr.unit].toFixed(0)}% of annual rain</span>` : '');
+      tip.style.display = 'block';
+      tip.style.left = Math.min(e.clientX + 14, innerWidth - 270) + 'px';
+      tip.style.top = (e.clientY + 14) + 'px';
+    });
+    p.addEventListener('mouseleave', () => tip.style.display = 'none');
+  });
+}
+drawMap(document.getElementById('map-rain'), u => D.asap.spi[u], 'Rainfall return period map');
+let lc = 'range';
+const drawBio = () => drawMap(document.getElementById('map-bio'), u => (lc === 'range' ? D.asap.fpar_range : D.asap.fpar_crop)[u], 'Biomass return period map', true);
+drawBio();
+document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
+  lc = b.dataset.lc;
+  document.querySelectorAll('.seg button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  drawBio();
+}));
+
+// ----- tiles -----
+const C = D.chirps;
+const ONDU = ['Afder','Alle','Amaro','Borena','Burji','Daawa','Derashe','Doolo','Erer','Fafan','Gamo','Jarar','Konso','Korahe','Liban','Nogob','Shabelle','South Omo','West Guji'];
+const dryRain = ONDU.filter(u => D.asap.spi[u] && D.asap.spi[u].rp >= 3).length;
+const dryBio = ONDU.filter(u => D.asap.fpar_range[u] && D.asap.fpar_range[u].rp >= 5).length;
+const dryCrop = ONDU.filter(u => D.asap.fpar_crop[u] && D.asap.fpar_crop[u].rp >= 5).length;
+const allUnits = Object.keys(D.asap.spi);
+const dryRainAll = allUnits.filter(u => D.asap.spi[u].rp >= 5).length;
+const S5 = D.seas5;
+const inSeason = allUnits.filter(u => !OFF(u));
+const dryIn = inSeason.filter(u => D.asap.spi[u].rp >= 5).length;
+document.getElementById('tiles').innerHTML = [
+  [rpText(C.rp_octnov), `OND zones, Oct–Nov rain: ${C.octnov_pct}% of the 1991–2020 average, ${C.rank_wettest_octnov}th wettest of ${C.n_years} years (CHIRPS, observed)`],
+  [rpText(S5.rp_forecast), `SEAS5 December forecast for the OND zones, among past forecasts issued 1 December (${S5.percentile}th percentile; calibrated to CHIRPS: about ${S5.dec_calibrated_mm.toFixed(0)} mm, or ${S5.dec_regression_mm.toFixed(0)} mm allowing for forecast error, against a 1981–2025 average of ${S5.dec_chirps_mean_mm.toFixed(0)} mm)`],
+  [rpText(S5.rp_ond_estimate), `OND zones, Oct–Dec total with the calibrated SEAS5 December (about ${S5.ond_estimate_mm.toFixed(0)} mm). Any December from ${S5.dec_same_rp_band_mm[0].toFixed(0)} to ${S5.dec_same_rp_band_mm[1].toFixed(0)} mm gives the same return period`],
+  [`${dryRain} of 19`, 'OND zones with rain dry at 1-in-3 yrs or rarer (ASAP SPI-3, late Aug to 20 Nov)'],
+  [`${dryBio} / ${dryCrop} of 19`, 'OND zones with rangeland / cropland biomass low at 1-in-5 yrs or rarer (11–20 Nov)'],
+  [`${dryIn} of ${inSeason.length}`, 'zones where OND is a main season (20%+ of annual rain) with rain dry at 1-in-5 yrs or rarer'],
+].map(([b, l]) => `<div class="tile"><div class="big">${b}</div><div class="lbl">${l}</div></div>`).join('');
+
+document.getElementById('summary').textContent =
+  'Rain in all 19 OND zones is normal or wetter than normal, most of all in Somali, and the SEAS5 forecast for December is also wet. In the southern OND zones (Gamo, Derashe, Alle, Burji, Konso), biomass was low in late October and has risen since: by 11\u201320 November rangeland was near normal or slightly low and cropland was about 1-in-3 to 1-in-5 years low. Fafan\u2019s cropland biomass is low, but OND is a minor season there. June\u2013September before it was the driest in the CHIRPS record (1981\u20132026) over the JJAS framework zones, which include the southern OND zones.';
+
+(function () {
+  const r = D.seas5.r_seas5_chirps_dec, n = D.seas5.n, z = Math.atanh(r), se = 1 / Math.sqrt(n - 3);
+  document.getElementById('r5').textContent = `${r.toFixed(2)} (90% CI ${Math.tanh(z - 1.645 * se).toFixed(2)} to ${Math.tanh(z + 1.645 * se).toFixed(2)})`;
+  document.getElementById('zerodec').textContent = rpText(C.rp_ond_dec_zero);
+  const N = D.seas5_nov;
+  document.getElementById('nov5').textContent = `${N.percentile}th percentile of past November-issued forecasts, but skill at that lead is low (r = ${N.r_seas5_chirps_dec.toFixed(2)})`;
+  document.getElementById('reg5').textContent = `about ${S5.dec_regression_mm.toFixed(0)} mm`;
+  document.getElementById('band5').textContent = `${S5.dec_same_rp_band_mm[0].toFixed(0)} to ${S5.dec_same_rp_band_mm[1].toFixed(0)}`;
+  document.getElementById('shF').textContent = SH['Fafan'].toFixed(0);
+  document.getElementById('shE').textContent = SH['Erer'].toFixed(0);
+})();
+
+// ----- bar chart -----
+(function () {
+  const el = document.getElementById('chart');
+  const s = C.series, n = s.length;
+  const W2 = 1040, H2 = 280, m = {l: 44, r: 10, t: 14, b: 26};
+  const iw = W2 - m.l - m.r, ih = H2 - m.t - m.b;
+  const DEC26 = D.seas5.dec_calibrated_mm;
+  const tot = d => d.octnov + (d.dec == null ? DEC26 : d.dec);
+  const ymax = Math.ceil(Math.max(...s.map(tot)) / 50) * 50;
+  const y = v => m.t + ih - v / ymax * ih;
+  const bw = iw / n, gap = 2, w = bw - gap;
+  let g = `<svg viewBox="0 0 ${W2} ${H2}" role="img" aria-label="Oct-Dec rainfall by year">`;
+  g += `<defs><pattern id="hatch" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)"><rect width="2" height="5" fill="var(--bar2)"></rect></pattern></defs>`;
+  g += '<g class="axis">';
+  for (let v = 0; v <= ymax; v += 50) g += `<line x1="${m.l}" x2="${W2 - m.r}" y1="${y(v)}" y2="${y(v)}"></line><text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  s.forEach((d, i) => { if ((d.year % 5 === 0 && d.year !== 2025) || d.year === 2026) g += `<text x="${m.l + i * bw + bw / 2}" y="${H2 - 8}" text-anchor="middle">${d.year}</text>`; });
+  g += '</g>';
+  s.forEach((d, i) => {
+    const x = m.l + i * bw + gap / 2, dec = d.dec == null ? DEC26 : d.dec;
+    const y1 = y(d.octnov), y2 = y(d.octnov + dec) ;
+    g += `<g class="bar" data-i="${i}">`;
+    g += `<rect x="${x}" y="${y1}" width="${w}" height="${y(0) - y1}" fill="var(--bar1)" rx="0"></rect>`;
+    g += `<rect x="${x}" y="${y2}" width="${w}" height="${Math.max(0, y1 - y2 - 1.5)}" fill="${d.dec == null ? 'url(#hatch)' : 'var(--bar2)'}" ${d.dec == null ? 'stroke="var(--bar2)" stroke-width="1"' : ''}></rect>`;
+    g += `<rect x="${m.l + i * bw}" y="${m.t}" width="${bw}" height="${ih}" fill="transparent"></rect>`;
+    g += '</g>';
+  });
+  const last = s[n - 1];
+  g += `<text class="lab" x="${m.l + (n - 1) * bw + bw / 2}" y="${y(last.octnov + DEC26) - 6}" text-anchor="end">2026</text>`;
+  g += `<text class="axis" x="${m.l}" y="${m.t - 2}" style="fill:var(--ink2);font-size:11px">mm</text>`;
+  g += '</svg>';
+  el.innerHTML = g;
+  el.querySelectorAll('.bar').forEach(b => {
+    b.addEventListener('mousemove', e => {
+      const d = s[+b.dataset.i];
+      tip.innerHTML = `<b>${d.year}</b>Oct–Nov: ${d.octnov.toFixed(0)} mm<br>` +
+        (d.dec == null ? `December: SEAS5 forecast, calibrated: ${DEC26.toFixed(0)} mm<br>Oct–Dec: ${(d.octnov + DEC26).toFixed(0)} mm` : `December: ${d.dec.toFixed(0)} mm<br>Oct–Dec: ${(d.octnov + d.dec).toFixed(0)} mm`);
+      tip.style.display = 'block';
+      tip.style.left = Math.min(e.clientX + 14, innerWidth - 270) + 'px';
+      tip.style.top = (e.clientY + 14) + 'px';
+    });
+    b.addEventListener('mouseleave', () => tip.style.display = 'none');
+  });
+  document.getElementById('chartcap').textContent =
+    `Area-weighted mean over the 15 WFP units that carry OND framework zone codes. 1991–2020 average: Oct–Nov ${C.octnov_clim.toFixed(0)} mm, December ${C.dec_norm.toFixed(0)} mm. November 2026 is preliminary.`;
+})();
+
+// ----- OND zone table -----
+(function () {
+  const rows = ONDU.map(u => ({u, r: D.asap.spi[u], b: D.asap.fpar_range[u], c: D.asap.fpar_crop[u]}))
+    .sort((a, b) => (b.r ? b.r.rp : -99) - (a.r ? a.r.rp : -99));
+  const chip = (rec, bio) => { if (!rec) return '–'; const c = cls(rec.rp);
+    const dark = ['d3', 'w2', 'w3'].includes(c.k);
+    return `<span class="chip" style="background:var(--${c.k});${dark ? 'color:#fff' : ''}">${rpText(rec.rp, rec.n, bio)}</span>`; };
+  const name = u => ({Alle: 'Alle', Amaro: 'Amaro (now Kore)'}[u] || u);
+  let h = `<thead><tr><th>Zone</th><th>Rain, return period</th><th class="num">SPI-3</th><th>Rangeland biomass, return period</th><th class="num">FPAR z</th><th>Cropland biomass, return period</th><th class="num">OND share of annual rain</th></tr></thead><tbody>`;
+  rows.forEach(({u, r, b, c}) => {
+    h += `<tr><td>${name(u)}</td><td>${chip(r)}</td><td class="num">${r ? r.v.toFixed(2) : '–'}</td><td>${chip(b, true)}</td><td class="num">${b ? b.v.toFixed(2) : '–'}</td><td>${chip(c, true)}</td><td class="num">${SH[u] != null ? SH[u].toFixed(0) + '%' : '–'}</td></tr>`;
+  });
+  document.getElementById('zt').innerHTML = h + '</tbody>';
+})();
+
+// ----- ASI table -----
+(function () {
+  const A = D.asi;
+  let h = `<thead><tr><th>Region</th><th class="num">Crop area under stress, 2026</th><th class="num">Median, ${A.rows[0].first}–2025</th><th>Rank among ${A.rows[0].n} years (1 = most stressed)</th><th>One dekad earlier</th></tr></thead><tbody>`;
+  A.rows.slice().sort((a, b) => (a.asi === 0) - (b.asi === 0) || a.rank - b.rank).forEach(r => {
+    h += `<tr><td>${r.region}</td><td class="num">${r.asi.toFixed(1)}%</td><td class="num">${r.median.toFixed(1)}%</td><td>${r.asi === 0 ? 'no stress' : r.rank + ' of ' + r.n}</td><td>${r.prev_asi === 0 ? 'no stress' : r.prev_asi.toFixed(1) + '%, ' + r.prev_rank + ' of ' + r.n}</td></tr>`;
+  });
+  document.getElementById('asi').innerHTML = h + '</tbody>';
+  document.getElementById('asicap').textContent = `Dekad starting ${A.date} (one dekad earlier: ${A.prev_date}). Regions as in FAO's data (SNNPR = the former Southern Nations region). Somali is left out (very little cropland). This crop series does not cover the pastoral OND zones.`;
+})();
+</script>
+</body>
+</html>

@@ -7,6 +7,9 @@ which publishes this directory as-is on every push to `main` that touches `pages
   `OCHA-DAP/ds-seas5-skill/pages/assets/` (HDX v2 tokens + particle hero).
 - `jjas-2026/` — June–September 2026 season check. A self-contained HTML page with its data
   inlined.
+- `ond-2026/` — October–December 2026 season check, same format.
+
+Both pages are built by the scripts in `exploration/season_checks_2026/`.
 
 ## Adding a page
 
