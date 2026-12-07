@@ -49,15 +49,15 @@ def yearly_counts(wide, start_year, units, rp_min=5):
     return {int(y): int(c) for y, c in dry.sum(axis=0).items()}
 
 
-def rp_table(wide, start_year, pct=False):
-    """wide: index unit, columns year. Returns {unit: {v, rp, n}}; v = % of 1991–2020 mean if pct."""
+def rp_table(wide, start_year, pct=False, clim=CLIM):
+    """wide: index unit, columns year. Returns {unit: {v, rp, n}}; v = % of the `clim` mean if pct."""
     wide = wide.loc[:, start_year:YEAR]
     out = {}
     for unit, row in wide.iterrows():
         if not np.isfinite(row.get(YEAR, np.nan)):
             continue
         rp, n = signed_rp(row.loc[: YEAR - 1].values, row[YEAR])
-        v = 100 * row[YEAR] / row.loc[CLIM].mean() if pct else row[YEAR]
+        v = 100 * row[YEAR] / row.loc[clim].mean() if pct else row[YEAR]
         out[unit] = dict(v=round(float(v), 2), rp=rp, n=n)
     return out
 
@@ -97,6 +97,25 @@ for _, row in zl.iterrows():
     u = z_manual.get(row.adm2_name) or lower.get(row.adm2_name.lower())
     zones.append(dict(pcode=row.adm2_pcode, name=row.adm2_name, region=row.adm1_name, unit=u))
 JJAS_UNITS = {z["unit"] for z in zones if z["unit"]}
+
+# ---------- ERA5 June–September per unit (jjas_era5_units.py; made from this script's first-run zones) ----------
+e5_path = Path(sys.argv[3]).parent.parent / "era5_units.json"
+E5_WIDE = None
+era5 = {}
+if e5_path.exists():
+    E5_WIDE = pd.DataFrame(json.load(open(e5_path))["jjas_mm"]).rename(columns=int).sort_index(axis=1)
+    era5 = rp_table(E5_WIDE, 1981, pct=True)
+else:
+    print("no", e5_path, "yet: ERA5 map left empty; run jjas_era5_units.py and build again")
+
+# ---------- SEAS5 forecasts used by the JJAS trigger (this repo's exports/seas5_jjas_perzone.csv) ----------
+s5 = pd.read_csv(Path(__file__).resolve().parents[2] / "exports" / "seas5_jjas_perzone.csv")
+p2u = {z["pcode"]: z["unit"] for z in zones}
+s5["unit"] = s5.pcode.map(p2u)  # several framework zones in one ASAP unit: mean of their totals
+seas5 = {}
+for im in (4, 5):
+    w = s5[s5.issued_month == im].pivot_table(index="unit", columns="year", values="seasonal_total_mm")
+    seas5[im] = rp_table(w, 1997, pct=True, clim=list(range(1997, YEAR)))
 print("framework zones", len(zones), "mapped to units", len(JJAS_UNITS),
       "unmapped", [z["name"] for z in zones if not z["unit"]])
 
@@ -114,6 +133,9 @@ manual = {
     # 2025 COD "Area 1-3" (region "Contested"): by centroid inside GAUL Western, North Western and Southern Tigray
     "Area 1": "Western", "Area 2": "North Western", "Area 3": "Southern",
 }
+ASI_REGION = {"Tigray": "Tigray", "Contested": "Tigray", "Afar": "Afar", "Amhara": "Amhara", "Oromia": "Oromia",
+              "Benishangul-Gumuz": "Benishangul-Gumuz", "Gambela": "Gambela", "Central Ethiopia": "SNNPR",
+              "South Ethiopia": "SNNPR", "Sidama": "SNNPR", "South West Ethiopia": "SNNPR"}
 feats = []
 for f in g["features"]:
     p = f["properties"]
@@ -125,7 +147,8 @@ for f in g["features"]:
         unit = lower.get(name.lower())
     geom = shape(f["geometry"]).simplify(0.02, preserve_topology=True)
     feats.append(dict(type="Feature", geometry=mapping(geom),
-                      properties=dict(name=name, region=reg, unit=unit, fw=unit in JJAS_UNITS)))
+                      properties=dict(name=name, region=reg, unit=unit, fw=unit in JJAS_UNITS,
+                                      asi_region=ASI_REGION.get(reg))))
 
 fw_outline = unary_union([shape(f["geometry"]).buffer(0) for f in g["features"]
                           if (manual.get(f["properties"]["adm2_name"]) or ("Sidama" if f["properties"]["adm1_name"] == "Sidama" else lower.get(f["properties"]["adm2_name"].lower()))) in JJAS_UNITS])
@@ -191,10 +214,12 @@ for prov in ["Tigray", "Afar", "Amhara", "Oromia", "SNNPR", "Beneshangul Gumu", 
     asi.append(dict(region=prov.replace("Beneshangul Gumu", "Benishangul-Gumuz"), asi=round(float(v), 1),
                     median=round(float(col.loc[: YEAR - 1].median()), 1),
                     rank=int((col >= v).sum()), n=int(len(col)), first=int(col.index.min()),
-                    prev_asi=round(float(xp[prov][YEAR]), 1), prev_rank=int((xp[prov].dropna() >= xp[prov][YEAR]).sum())))
+                    prev_asi=round(float(xp[prov][YEAR]), 1), prev_rank=int((xp[prov].dropna() >= xp[prov][YEAR]).sum()),
+                    # more stress = the "dry" side, so rank the negated index
+                    rp=signed_rp(-col.loc[: YEAR - 1].values, -v)[0]))
 
 out = dict(
-    asap=dict(rain=rain, fpar_range=fpar_r, fpar_crop=fpar_c, share=share),
+    asap=dict(rain=rain, fpar_range=fpar_r, fpar_crop=fpar_c, share=share, era5=era5, seas5_apr=seas5[4], seas5_may=seas5[5]),
     fw_zones=zones,
     fw_outline=roundgeo(mapping(fw_outline)),
     products=json.load(open(Path(sys.argv[3]).parent.parent / "products.json")),
@@ -203,7 +228,8 @@ out = dict(
     chirps=chirps,
     asi=dict(rows=asi, date=str(latest.date()), prev_date=str(prev.date())),
     counts=dict(rain=yearly_counts(JJ_WIDE, 1989, JJAS_UNITS), fpar_range=yearly_counts(FR_WIDE, 2001, JJAS_UNITS),
-                fpar_crop=yearly_counts(FC_WIDE, 2001, JJAS_UNITS)),
+                fpar_crop=yearly_counts(FC_WIDE, 2001, JJAS_UNITS),
+                **({"era5": yearly_counts(E5_WIDE, 1981, JJAS_UNITS)} if E5_WIDE is not None else {})),
 )
 Path(sys.argv[3]).write_text(json.dumps(out, separators=(",", ":")))
 
