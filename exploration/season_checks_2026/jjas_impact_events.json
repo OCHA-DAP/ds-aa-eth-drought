@@ -1,8 +1,8 @@
 {
  "emdat_copy": "March 2025",
  "emdat_complete_to": 2022,
- "rule": "A season is marked only where the crisis followed failed June–September rains in the JJAS zones, going by CERF's own narrative or published accounts of the crisis (FAO/WFP crop assessments, FEWS NET, OCHA, Human Rights Watch for the 1980s), not by the rain data above. Each mark sits at the season that failed, which can be a year before EM-DAT's start date or CERF's allocation. A filled EM-DAT marker means the June–September rains were the main failure the sources name; an open one, that they were one of several failures named, or failed only in part of the north.",
- "method": "Shown only where the crisis followed failed June–September rains, going by CERF's narrative or published accounts of the crisis, not by the rain data on this page. Records the sources tie to other seasons or causes are left out: the March–May and October–December rains in the south and south-east, the February–May belg rains, food prices, conflict. So are CERF Underfunded Emergencies allocations, which top up an underfunded response rather than answer one season. Each mark sits at the season that failed: 2002 for EM-DAT's 2003 record, 2023 for CERF's February 2024 allocation. A filled EM-DAT marker means the June–September rains were the main failure the sources name; an open one, that they were one of several failures named, or failed only in part of the north. EM-DAT also has records for 1965, 1969 and 1973–78, before the chart starts. Our copy of EM-DAT was last updated in March 2025, and its newest Ethiopia drought record starts in 2022. ReliefWeb's rolling Ethiopia drought entry (GLIDE DR-2015-000109-ETH) covers the 2023 northern drought, but it is not an EM-DAT record. CERF's allocations start in 2006. The full list, with what is left out and why, is under the time series.",
+ "rule": "A season is marked only where the crisis followed failed June–September rains in the JJAS zones, going by CERF's own narrative or published accounts of the crisis (FAO/WFP crop assessments, FEWS NET, OCHA, Human Rights Watch for the 1980s), not by the rain data above. Each mark sits at the season that failed, which can be a year before EM-DAT's start date or CERF's allocation. A filled EM-DAT marker means the sources name failed June–September rains as the cause, alone or with the same year's belg rains; an open one, that the record covers failures over more than one year of which June–September was one, or that the June–September rains failed only in part of the north.",
+ "method": "Shown only where the crisis followed failed June–September rains, going by CERF's narrative or published accounts of the crisis, not by the rain data on this page. Records the sources tie to other seasons or causes are left out (the March–May and October–December rains in the south and south-east, the February–May belg rains, food prices, conflict), as is one EM-DAT record with no location or figures. So are CERF Underfunded Emergencies allocations, which top up an underfunded response rather than answer one season. Each mark sits at the season that failed: 2002 for EM-DAT's 2003 record, 2023 for CERF's February 2024 allocation. A filled EM-DAT marker means the sources name failed June–September rains as the cause, alone or with the same year's belg rains; an open one, that the record covers failures over more than one year of which June–September was one, or that the June–September rains failed only in part of the north. EM-DAT also has records for 1965, 1969 and 1973–78, before the chart starts. Our copy of EM-DAT was last updated in March 2025, and its newest Ethiopia drought record starts in 2022. ReliefWeb's rolling Ethiopia drought entry (GLIDE DR-2015-000109-ETH) covers the 2023 northern drought, but it is not an EM-DAT record. CERF's allocations start in 2006. The full list, with what is left out and why, is under the time series.",
  "credit": "EM-DAT, CRED / UCLouvain, Brussels, Belgium, www.emdat.be: record IDs and dates only. CERF allocations from CERF's OneGMS feed (cerf.un.org), via the team's mirror. Season notes and links are ours.",
  "emdat": [
   {
@@ -32,7 +32,7 @@
      "role": "main"
     }
    ],
-   "note": "The 1987 main rains partly or wholly failed, particularly in Eritrea and Tigray.",
+   "note": "Reported in November 1987: the rains had partly or wholly failed, particularly in Eritrea and Tigray.",
    "src": [
     "https://api.parliament.uk/historic-hansard/written-answers/1987/nov/17/ethiopia"
    ]
@@ -89,7 +89,7 @@
    "marks": [
     {
      "y": 2009,
-     "role": "partial"
+     "role": "main"
     }
    ],
    "note": "The 2009 belg rains virtually failed, then the June–September rains were late, erratic and ended early in Tigray, eastern Amhara, Afar, Gambella and parts of Oromia, SNNPR and Somali.",
@@ -198,8 +198,9 @@
    "usd": 17000001,
    "aa": false,
    "url": "https://cerf.un.org/what-we-do/allocation/2024/summary/24-RR-ETH-63876",
-   "note": "CERF's text names drought-like conditions in Afar, Amhara and Tigray but no season. FEWS NET and the government–UN joint statement of February 2024 put them down to El Niño-reduced June–September 2023 rains and failed meher harvests there.",
+   "note": "CERF's text names drought-like conditions in Afar, Amhara and Tigray but no season. FEWS NET (August and November 2023) and the government–UN joint statement of February 2024 put them down to El Niño-reduced June–September 2023 rains and failed meher harvests.",
    "src": [
+    "https://fews.net/east-africa/ethiopia/food-security-outlook-update/august-2023",
     "https://fews.net/east-africa/ethiopia/key-message-update/november-2023",
     "https://ethiopia.un.org/en/259490-joint-statement-commissioner-ethiopian-disaster-risk-management-commission-and-un-resident"
    ]

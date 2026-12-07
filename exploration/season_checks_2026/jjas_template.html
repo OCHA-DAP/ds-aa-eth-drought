@@ -426,8 +426,11 @@ function renderTS() {
     const y = v => inv ? y0p + (v - lo) / (hi - lo) * PH : y0p + PH - (v - lo) / (hi - lo) * PH;
     const last = P.rows[P.rows.length - 1], lt = tsRow(p, last);
     g += `<text class="lab" x="${m.l}" y="${y0p - 9}" style="font-weight:600">${p.title}</text>`;
-    const lv = (MODE === 'dt' && p.kind !== 'asi' ? P.level_dt : P.level) || [];
-    g += `<text class="lab" x="${W3 - m.r}" y="${y0p - 9}" text-anchor="end">2026: ${tsVal(p, last)} · ${rpText(lt.rec, tsKind(p))}${lv.length ? ', level with ' + listJoin(lv.map(String)) : ''}</text>`;
+    // a record within 2% of the series' spread of another year is a shared record; and when the two views put 2026 in
+    // different classes, the label gives the as-recorded one too (the trend lines are weak for biomass)
+    const lv = isRecord(lt.rec) ? ((MODE === 'dt' && p.kind !== 'asi' ? P.level_dt : P.level) || []) : [];
+    const rawRec = {rp: last.rp, n: P.n}, alsoRaw = MODE === 'dt' && p.kind !== 'asi' && cls(rawRec).k !== cls(lt.rec).k;
+    g += `<text class="lab" x="${W3 - m.r}" y="${y0p - 9}" text-anchor="end">2026: ${tsVal(p, last)} · ${rpText(lt.rec, tsKind(p))}${lv.length ? ', level with ' + listJoin(lv.map(String)) : ''}${alsoRaw ? ` (as recorded: ${rpText(rawRec, tsKind(p))})` : ''}</text>`;
     g += '<g class="axis">';
     for (let v = lo; v <= hi + 1e-9; v += st) {
       const lab = Math.abs(v) < 1e-9 ? (p.unit === 'z' ? '0' : '0%') : p.unit === 'z' ? sgn(v, 2).replace(/\.?0+$/, '') : (inv ? v.toFixed(dec) : sgn(v, dec)) + '%';
@@ -505,11 +508,11 @@ function renderTS() {
     `Each bar is one June–September season averaged over the JJAS framework zones and coloured by how rare it is within that dataset’s own record (each year ranked against all the others, 2026 included). Years with no crop stress have no bar. ` +
     (MODE === 'dt'
       ? `Trend removed: rain bars are the percentage above or below each series’ straight-line trend in that year, biomass bars the distance from the line, ranked as for the maps. Crop stress stays as recorded. `
-      : `As recorded: rain bars are the percentage above or below the 1991–2020 average, biomass bars the FPAR z-score. `) +
+      : `As recorded: rain bars are the percentage above or below the 1991–2020 average, biomass bars the mean FPAR z-score. `) +
     `Rain is weighted by area, rangeland biomass by rangeland area and cropland biomass by cropland area (ASAP’s own masks). ` +
     (R5 ? `Rangeland biomass follows the rain from year to year (r = ${R5.fpar_range[f].toFixed(1)} with CHIRPS, 2001–2026); cropland biomass does not (r = ${R5.fpar_crop[f].toFixed(1)}), so read the cropland panel on its own. ` : '') +
-    `Crop stress is FAO’s index for the regions holding the JJAS zones, with FAO’s own regional weights, read at one dekad each year (${T5.asi_dekad}). The index builds up through the season, so ranks move with the dekad: 2026 is ${adk.map(k => `${AD[k].rank}${ord(AD[k].rank)} of ${AD[k].n} at ${dekTxt(k)}`).join(', ')}. FAO’s index reads ${top.b.toFixed(0)}% in ${top.y}, high in every region at once, while both rain series show ${top.y} near average; treat that year with caution (its bar is cut at the axis). ` +
-    `Dashed lines mark the seasons with a CERF allocation or EM-DAT record. Hatched in the bottom rows: before CERF began, and years our copy of EM-DAT may not yet cover (it was last updated in ${D.events ? D.events.emdat_copy : '–'}, and EM-DAT adds drought records late).`;
+    `Crop stress is FAO’s index for the regions holding the JJAS zones, with FAO’s own regional weights, read at one dekad each year (${T5.asi_dekad}). The index changes from dekad to dekad, and so do the ranks: 2026 is ${adk.map(k => `${AD[k].rank}${ord(AD[k].rank)} of ${AD[k].n} at ${dekTxt(k)}`).join(', ')}. FAO’s index reads ${top.b.toFixed(0)}% in ${top.y}, high in every region at once, while both rain series show ${top.y} near average; treat that year with caution (its bar is cut at the axis). ` +
+    `The 2026 label says “level with” a year when a record is within 2% of the series’ spread of it, and gives the as-recorded return period when the two views differ. Dashed lines mark the seasons with a CERF allocation or EM-DAT record. Hatched in the bottom rows: before CERF began, and years our copy of EM-DAT may not yet cover (it was last updated in ${D.events ? D.events.emdat_copy : '–'}, and EM-DAT adds drought records late).`;
   const mk = (shape, fill) => `<svg width="14" height="14" viewBox="0 0 14 14" style="display:inline;width:14px">${shape === 'd'
     ? `<path d="M7,1L13,7L7,13L1,7Z" fill="${fill}" stroke="var(--ink)" stroke-width="1.5"></path>`
     : `<circle cx="7" cy="7" r="5.5" fill="${fill}" stroke="var(--ink)" stroke-width="1.5"></circle>`}</svg>`;
@@ -517,7 +520,7 @@ function renderTS() {
     `<span><i class="sw" style="background:var(--${c.k})"></i>${c.lbl}</span>`).join('') +
     `<span style="flex-basis:100%;height:0"></span>` +
     `<span>${mk('d', 'var(--ink)')}CERF allocation after a failed June–September season</span><span>${mk('d', 'var(--surface)')}CERF anticipatory allocation</span>` +
-    `<span>${mk('c', 'var(--ink)')}EM-DAT drought, mainly failed June–September rains</span><span>${mk('c', 'var(--surface)')}EM-DAT drought, June–September one of several failures, or local</span>`;
+    `<span>${mk('c', 'var(--ink)')}EM-DAT drought after failed June–September rains</span><span>${mk('c', 'var(--surface)')}EM-DAT drought, June–September part of a longer or local failure</span>`;
   // table view
   let t = `<thead><tr><th>Season</th>${TSP.map(p => `<th>${p.title}</th>`).join('')}<th>CERF</th><th>EM-DAT</th></tr></thead><tbody>`;
   for (let yr = Y1; yr >= Y0; yr--) {

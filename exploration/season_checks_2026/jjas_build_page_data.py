@@ -380,7 +380,7 @@ TS = dict(
     asi_dekad=latest.strftime("%d %B").lstrip("0"),
     asi_by_dekad=ASI_BY_DEKAD,
     bio_km2=dict(crop=round(sum(CROP_KM2.get(u, 0) for u in JJAS_UNITS)), range=round(sum(RANGE_KM2.get(u, 0) for u in JJAS_UNITS)),
-                 total=round(sum(UNIT_KM2[u] for u in JJAS_UNITS))),
+                 total=round(sum(float(ua.loc[i, 'km2_tot']) for i in id2name.index if id2name[i] in JJAS_UNITS))),
 )
 assert TS["chirps"]["rows"][-1]["rp"] == chirps["rp"] and TS["chirps"]["rows"][-1]["rpd"] == chirps["dt"]["rp"]
 
