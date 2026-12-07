@@ -37,6 +37,13 @@ for label, prod, months in SPEC:
                      mm=round(tot[2026]), pct=round(100 * tot[2026] / np.mean([hist[y] for y in clim_years])),
                      clim=f"{min(clim_years)}–{max(clim_years)}", rank=rank, n=len(allv), first=min(tot),
                      rp=round((len(allv) + 1) / rank, 1)))
+    # trend removed: line fitted to the years before 2026; 2026 ranked by its departure from the line
+    hy = np.array(sorted(hist), float); hv = np.array([hist[int(y)] for y in hy])
+    b, a0 = np.polyfit(hy, hv, 1); f26 = a0 + b * 2026
+    d = np.append(hv - (a0 + b * hy), tot[2026] - f26); d26 = d[-1]; n = len(d)
+    rank_dt = int((d <= d26).sum())
+    rp_dt = (n + 1) / rank_dt if d26 <= np.median(d) else -(n + 1) / int((d >= d26).sum())
+    rows[-1].update(rank_dt=rank_dt, rp_dt=round(rp_dt, 1), pct_dt=round(100 * tot[2026] / f26))
 gp = np.load(f"{pk}/gpcc_monitoring.npz", allow_pickle=True); gt = list(gp["time"])
 gauges = {ym: int((gp["numgauge"][gt.index(ym), m] > 0).sum()) for ym in ("2026-06", "2026-07")}
 json.dump(dict(rows=rows, n_cells=len(m), gpcc_cells_with_gauge=gauges), open(sys.argv[3], "w"), indent=1)
