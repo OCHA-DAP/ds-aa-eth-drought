@@ -1,0 +1,37 @@
+name: Deploy pages site to GitHub Pages
+
+# Publishes pages/ as the site root: a landing page with one card per product, each
+# product under its own path (team landing-page convention, KB methods/static-data-apps.md).
+# Products are self-contained HTML with their data inlined, so there is no build step.
+
+on:
+  push:
+    branches: [main]
+    paths: ["pages/**", ".github/workflows/deploy-pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the site is complete
+        run: test -f pages/index.html && test -f pages/jjas-2026/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: pages
+      - id: deployment
+        uses: actions/deploy-pages@v4
