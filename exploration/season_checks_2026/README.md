@@ -25,6 +25,7 @@ for example `uv run --no-project -q --with pandas --with shapely python -I <scri
 | `rain.csv` | WFP subnational CHIRPS on HDX (`eth-rainfall-subnational`, `eth-rainfall-subnat-full.csv`) |
 | `ndvi.csv` | WFP subnational NDVI on HDX (`eth-ndvi-subnational`); used only by `ond_all_zones.py` |
 | `fao_asi_s1.csv` | FAO GIEWS ASIS: `https://www.fao.org/giews/earthobservation/asis/data/country/ETH/MAP_ASI/DATA/ASI_Dekad_Season1_data.csv` |
+| `asi_annual_s1.csv` | same folder, `ASI_AnnualSummary_Season1_data.csv`. Used only for FAO's regional weights: its national row is a fixed weighted mean of the regions (cropland shares), so the JJAS time series weights the regions the same way |
 | `cod/eth_admin1.geojson`, `cod/eth_admin2.geojson` | COD-AB Ethiopia on HDX (`cod-ab-eth`, 2025 boundaries) |
 
 The ASAP server takes 45–60 s per export. Send one request at a time.
@@ -35,6 +36,7 @@ Other inputs:
 - SEAS5 ensemble-mean COGs: `seas5/monthly/processed/precip_em_i{YYYY}-{MM}-01_lt{L}.tif` (prod blob, `raster` container).
 - ERA5 monthly COGs: `era5/monthly/processed/precip_reanalysis_v{YYYY}-{MM}-01.tif` (prod blob, `raster` container), for the JJAS ERA5 map.
 - 0.5° monthly rain grids from `ds-precip-intercomparison` (`cache/packed/*.npz`) for the JJAS product comparison.
+- `jjas_impact_events.json` (committed, next to the scripts): the CERF drought allocations and EM-DAT drought records the JJAS time series ties to a June–September season, and the ones it leaves out, each with a reason. Read by `jjas_build_page_data.py`. The CERF list is from the team's OneGMS mirror (`aa.cerf_allocation` and `aa.cerf_supplement`, dev DB). The EM-DAT IDs and dates are from the team's blob snapshot (`ocha_stratus.emdat.load_emdat_from_blob("ETH")`, last updated March 2025). Which season each one answered is our reading of CERF's narratives and of published accounts of each crisis (sources linked in the file), not the rain data. Only IDs, dates and our own notes are stored, not EM-DAT's record fields.
 
 ## OND page
 
@@ -54,6 +56,8 @@ The scripts expect this layout: `jjas/page/data.json`, `jjas/products.json`, `jj
 2. `jjas_products.py <packed_dir> jjas/page/data.json jjas/products.json`
 3. `jjas_era5_units.py jjas/page/data.json jjas/era5_units.json` (reads ERA5 from the blob with `ocha-stratus`; add `--with ocha-stratus --with 'sqlalchemy<2.1' --with rioxarray --python 3.12`).
 4. `jjas_build_page_data.py` again, so `products.json` and `era5_units.json` are included, then inline into `jjas_template.html`.
+
+Below the maps, a time series has one panel per dataset (CHIRPS from WFP, ERA5, rangeland and cropland biomass, FAO crop stress) on a shared 1981–2026 axis. Each bar is one season averaged over the framework zones, coloured by how rare it is within that series' record, with the CERF and EM-DAT seasons marked underneath.
 
 The page has one return-period map per dataset: CHIRPS (JRC ASAP), ERA5, rangeland and cropland biomass, and the FAO crop stress index. A switch shows every figure either as recorded or with each zone's straight-line trend removed (fitted to the years before 2026, so the dry year does not pull the line; distances from the line are divided by their expected spread before ranking, the standard regression correction). The crop stress index stays as recorded, because a straight line through a share of cropland that is 0% in many years goes below 0%. The page opens with the trend removed; a link ending in `#as-recorded` opens the other view. Zones where 2026 is the driest (or lowest) value in that dataset's record get their own class. The map headers lead with the count of zones at 1-in-5 or rarer, because the record counts change with the copy of the data (see the page's Method section).
 
