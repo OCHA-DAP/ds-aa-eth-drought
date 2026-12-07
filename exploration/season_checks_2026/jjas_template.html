@@ -90,7 +90,7 @@
   <div class="modebar">
     <span class="mlabel">Long-term trend</span>
     <div class="seg" role="group" aria-label="Long-term trend">
-      <button data-mode="raw" aria-pressed="true">As recorded</button><button data-mode="dt" aria-pressed="false">Trend removed</button>
+      <button data-mode="dt" aria-pressed="true">Trend removed</button><button data-mode="raw" aria-pressed="false">As recorded</button>
     </div>
     <span class="mnote" id="modenote"></span>
   </div>
@@ -232,7 +232,7 @@ function drawMap(el, getRec, title, valText, kind) {
   });
 }
 // ----- trend switch: 'raw' = as recorded, 'dt' = each zone's straight-line trend removed -----
-let MODE = 'raw';
+let MODE = 'dt';  // trend removed by default; #as-recorded opens the other view
 const A = D.asap, C = D.chirps;
 const T = k => A[MODE === 'dt' ? k + '_dt' : k] || {};
 const CK = k => MODE === 'dt' ? k + '_dt' : k;
@@ -334,12 +334,13 @@ function renderTiles() {
   document.getElementById('tiles').innerHTML = tiles.map(([b, l]) => `<div class="tile"><div class="big">${b}</div><div class="lbl">${l}</div></div>`).join('');
 }
 
-// ----- summary (as recorded, then one sentence on the trend-removed view) -----
+// ----- summary: the default view (trend removed) first, then as recorded, then what holds in both -----
 (function () {
   const g = P.find(r => r.product.startsWith('GPCC'));
   document.getElementById('summary').textContent =
-    `June–September rain in the JJAS zones was the lowest in the CHIRPS record (1981–2026), at ${C.pct}% of average. ERA5 also ranks June–August the driest, though ERA5 has run dry over Africa in recent years. The GPCC gauge analysis, which has gauges in only part of the area, puts June–July at about 1-in-${Math.round(g.rp)} years dry. Biomass was low in Tigray, Afar, eastern Oromia (Arsi, West Arsi, the Hararghes) and the south (Sidama, Wolayita, Gamo, Gofa, West Guji). In the western and north-western highlands (Jimma, Horo Gudru Wellega, North and Central Gondar, West Gojam), cropland biomass was high, at 1-in-5 years or rarer, despite rain at 71–83% of average. In the latest dekad, FAO’s main-season crop stress index is highest in Tigray (29% of cropland, 9th most stressed of 43 years), and Benishangul-Gumuz, SNNPR and Oromia rank 2nd to 4th, at 5–13% of cropland. These ranks are still changing from one dekad to the next. ` +
-    `With each series’ straight-line trend removed (switch below), the zone average is still the driest of ${C.dt.n_years} years, at ${C.dt.pct}% of the line’s 2026 value. The line ${C.dt.slope10 >= 0 ? 'rises' : 'falls'} about ${Math.abs(C.dt.slope10).toFixed(0)} mm per decade, partly because the 1980s were dry. ${cnt(A.rain_dt, 5)} of the ${nFW} zones are at 1-in-5 dry or rarer (${cnt(A.rain, 5)} as recorded). The GPCC gauge analysis moves to between 1-in-${Math.round(g.dt_from_1991.rp)} and 1-in-${Math.round(g.rp_dt)}, depending on whether the line starts in 1991 or ${g.first}, since its rise comes from dry years in the 1980s. Cropland biomass in the highlands is still high.`;
+    `With each series’ straight-line trend removed (the default view; switch below), June–September rain in the JJAS zones was the lowest in the CHIRPS record (1981–2026), at ${C.dt.pct}% of the line’s 2026 value. The line ${C.dt.slope10 >= 0 ? 'rises' : 'falls'} about ${Math.abs(C.dt.slope10).toFixed(0)} mm per decade, partly because the 1980s were dry. ${cnt(A.rain_dt, 5)} of the ${nFW} zones are at 1-in-5 dry or rarer. The GPCC gauge analysis, which has gauges in only part of the area, puts June–July at between 1-in-${Math.round(g.dt_from_1991.rp)} and 1-in-${Math.round(g.rp_dt)}, depending on whether the line starts in 1991 or ${g.first}, since its rise comes from dry years in the 1980s. ` +
+    `As recorded, rain was ${C.pct}% of the 1991–2020 average, also the lowest since 1981, with ${cnt(A.rain, 5)} zones at 1-in-5 dry or rarer, and GPCC puts June–July at about 1-in-${Math.round(g.rp)}. ERA5 ranks June–August the driest in both views, though ERA5 has run dry over Africa in recent years. ` +
+    `In both views, biomass was low in Tigray, Afar, eastern Oromia (Arsi, West Arsi, the Hararghes) and the south (Sidama, Wolayita, Gamo, Gofa, West Guji), and cropland biomass was high, at 1-in-5 years or rarer, in the western and north-western highlands (Jimma, Horo Gudru Wellega, North and Central Gondar, West Gojam), despite rain at 71–83% of average. In the latest dekad, FAO’s main-season crop stress index is highest in Tigray (29% of cropland, 9th most stressed of 43 years), and Benishangul-Gumuz, SNNPR and Oromia rank 2nd to 4th, at 5–13% of cropland. These ranks are still changing from one dekad to the next.`;
 })();
 
 // ----- method fill-ins -----
@@ -450,14 +451,15 @@ function render() {
   document.querySelectorAll('.modebar .seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === MODE));
   renderTiles(); renderMaps(); renderChart(); renderProducts(); renderZones();
 }
-// a link ending in #trend-removed opens the page in that view
-if (location.hash === '#trend-removed') MODE = 'dt';
+// the page opens with the trend removed; a link ending in #as-recorded opens the other view
+const modeFromHash = () => location.hash === '#as-recorded' ? 'raw' : 'dt';
+MODE = modeFromHash();
 document.querySelectorAll('.modebar .seg button').forEach(b => b.addEventListener('click', () => {
   MODE = b.dataset.mode;
-  history.replaceState(null, '', MODE === 'dt' ? '#trend-removed' : location.pathname + location.search);
+  history.replaceState(null, '', MODE === 'raw' ? '#as-recorded' : location.pathname + location.search);
   render();
 }));
-window.addEventListener('hashchange', () => { MODE = location.hash === '#trend-removed' ? 'dt' : 'raw'; render(); });
+window.addEventListener('hashchange', () => { MODE = modeFromHash(); render(); });
 render();
 </script>
 </body>
