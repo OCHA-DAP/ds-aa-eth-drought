@@ -14,7 +14,9 @@ c = np.load(f"{pk}/cells.npz"); lat, lon, area = c["lat"], c["lon"], c["area"]
 idx = np.where((lat > 2) & (lat < 16) & (lon > 32) & (lon < 49))[0]
 m = np.array([i for i in idx if fw.contains(Point(float(lon[i]), float(lat[i])))])
 SPEC = [("CHIRPS v2", "chirps_v2", ("06", "07", "08")), ("CHIRPS v3", "chirps_v3", ("06", "07", "08")),
-        ("ERA5", "era5", ("06", "07", "08")), ("IMERG Late", "imerg_late", ("06", "07", "08")),
+        ("ERA5", "era5", ("06", "07", "08")),
+        # IMERG Late left out: over these zones it runs 11-42% wetter than IMERG Final since 2022 (3% before),
+        # so it cannot rank 2026 against its own record
         ("GPCC Monitoring (gauges)", "gpcc_monitoring", ("06", "07"))]
 rows = []
 for label, prod, months in SPEC:

@@ -119,9 +119,9 @@
       <li><b>Rain map:</b> JRC ASAP SPI-3 on the rangeland mask at the 11–20 November dekad (covers about late August to 20 November), ranked against the same dekad 1989–2025. ASAP's SPI is computed from CHIRPS.</li>
       <li><b>Biomass map:</b> JRC ASAP FPAR z-score (MODIS, whole land-cover mask), at the 11–20 November dekad, ranked against the same dekad 2001–2025. In the southern OND zones biomass was lower in late October (z −1.1 to −1.7 on cropland) and rose through November. JRC normalises FPAR against the full record, so a long-term trend in a zone shifts its z-scores.</li>
       <li><b>Bar chart:</b> CHIRPS dekadal rain per zone from WFP's subnational dataset on HDX, averaged over the OND framework zones weighted by area. November is CHIRPS preliminary; final values are due mid-December. WFP's units use older zone boundaries. West Guji, Nogob, Daawa and Derashe are not separate units there, so the chart may not cover them.</li>
-      <li><b>December:</b> SEAS5 ensemble mean, issued 1 December, for December (leadtime 0), averaged over the OND zones. It is calibrated to CHIRPS by quantile mapping: the 2026 forecast's rank among the December-issued forecasts for 1981–2025 is converted to the CHIRPS December amount at the same rank. SEAS5 and CHIRPS December rain correlate at r = <span id="r5"></span> over 1981–2025. The forecast issued 1 November was also wet: <span id="nov5"></span>. Hindcasts before 2017 have 25 members and later forecasts 51, which changes how spread out the ensemble means are. December is on average 2–19% of Oct–Dec rain in these zones: with no December rain at all, the Oct–Dec total would still be <span id="zerodec"></span>.</li>
+      <li><b>December:</b> SEAS5 ensemble mean, issued 1 December, for December (leadtime 0), averaged over the OND zones. It is calibrated to CHIRPS by quantile mapping: the 2026 forecast's rank among the December-issued forecasts for 1981–2025 is converted to the CHIRPS December amount at the same rank. SEAS5 and CHIRPS December rain correlate at r = <span id="r5"></span> over 1981–2025. Quantile mapping assumes the forecast's rank is right; a regression of CHIRPS on the past forecasts, which allows for forecast error, gives a smaller amount (<span id="reg5"></span>). Neither changes the Oct–Dec return period: any December from <span id="band5"></span> mm gives the same rank. The forecast issued 1 November was at the <span id="nov5"></span>. Hindcasts before 2017 have 25 members and later forecasts 51, which changes how spread out the ensemble means are. December is on average 2–19% of Oct–Dec rain in these zones: with no December rain at all, the Oct–Dec total would still be <span id="zerodec"></span>.</li>
       <li><b>Hatching:</b> OND share of 1991–2020 annual rain from JRC ASAP dekadal rainfall (CHIRPS) per unit. Fafan (<span id="shF"></span>%) and Erer (<span id="shE"></span>%) are framework OND zones below the 20% line.</li>
-      <li><b>Maps:</b> ASAP units (GAUL) joined by name to the 2025 COD zones. Zones created after the GAUL boundaries take their parent unit's values (for example Ari from South Omo, East Borena from Borena, Kore from Amaro). Four zones have no matching unit.</li>
+      <li><b>Maps:</b> ASAP units (GAUL) joined by name to the 2025 COD zones. Zones created after the GAUL boundaries take their parent unit's values (for example Ari from South Omo, East Borena from Borena, Kore from Amaro). The 2025 boundaries' Areas 1, 2 and 3 take the values of the Tigray units they lie in (Western, North Western and Southern). Mahi /Zone 6 in Afar has no matching unit.</li>
       <li><b>FAO ASI:</b> GIEWS ASIS country data, main-season cropland, region level. It does not cover the pastoral OND season.</li>
     </ul>
   </details>
@@ -136,22 +136,23 @@ const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).
 
 // ----- classes -----
 const CLASSES = [
-  {k: 'd3', lbl: 'Dry, 1-in-10 yrs or rarer', test: r => r >= 10},
-  {k: 'd2', lbl: 'Dry, 1-in-5 to 10', test: r => r >= 5 && r < 10},
-  {k: 'd1', lbl: 'Dry, 1-in-3 to 5', test: r => r >= 3 && r < 5},
+  {k: 'd3', lbl: 'Dry or low, 1-in-10 yrs or rarer', test: r => r >= 10},
+  {k: 'd2', lbl: 'Dry or low, 1-in-5 to 10', test: r => r >= 5 && r < 10},
+  {k: 'd1', lbl: 'Dry or low, 1-in-3 to 5', test: r => r >= 3 && r < 5},
   {k: 'n0', lbl: 'Within 1-in-3 either way', test: r => Math.abs(r) < 3},
-  {k: 'w1', lbl: 'Wet, 1-in-3 to 5', test: r => r <= -3 && r > -5},
-  {k: 'w2', lbl: 'Wet, 1-in-5 to 10', test: r => r <= -5 && r > -10},
-  {k: 'w3', lbl: 'Wet, 1-in-10 yrs or rarer', test: r => r <= -10},
+  {k: 'w1', lbl: 'Wet or high, 1-in-3 to 5', test: r => r <= -3 && r > -5},
+  {k: 'w2', lbl: 'Wet or high, 1-in-5 to 10', test: r => r <= -5 && r > -10},
+  {k: 'w3', lbl: 'Wet or high, 1-in-10 yrs or rarer', test: r => r <= -10},
 ];
 const cls = rp => rp == null ? null : CLASSES.find(c => c.test(rp));
 // n = number of years ranked (2026 included); rank 1 (|rp| = n + 1) is written as "driest/wettest of n years"
-const rpText = (rp, n) => {
+// bio = true for biomass: "low/high" and "lowest/highest" instead of "dry/wet"
+const rpText = (rp, n, bio) => {
   if (rp == null) return 'no data';
-  const a = Math.abs(rp), side = rp > 0 ? 'dry' : 'wet';
+  const a = Math.abs(rp), lowSide = rp > 0;
   if (a < 1.05) return 'median';
-  if (n && a >= n + 0.95) return `${side === 'dry' ? 'driest' : 'wettest'} of ${n} yrs`;
-  return `1-in-${a.toFixed(1)} yrs ${side}`;
+  if (n && a >= n + 0.95) return `${bio ? (lowSide ? 'lowest' : 'highest') : (lowSide ? 'driest' : 'wettest')} of ${n} yrs`;
+  return `1-in-${a.toFixed(1)} yrs ${bio ? (lowSide ? 'low' : 'high') : (lowSide ? 'dry' : 'wet')}`;
 };
 
 document.getElementById('legend').innerHTML = CLASSES.map(c =>
@@ -178,7 +179,7 @@ const pathOf = g => {
 feats.forEach(f => f._d = pathOf(f.geometry));
 const regPaths = D.regions.features.map(f => pathOf(f.geometry));
 
-function drawMap(el, getRec, title) {
+function drawMap(el, getRec, title, bio) {
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}"><defs><pattern id="hatch-${el.id}" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)"><rect width="1.3" height="5" fill="#8a8a8a"></rect></pattern></defs>`;
   feats.forEach((f, i) => {
     const rec = getRec(f.properties.unit);
@@ -195,7 +196,7 @@ function drawMap(el, getRec, title) {
       const f = feats[+p.dataset.i], pr = f.properties, rec = getRec(pr.unit);
       const unitNote = pr.unit && pr.unit.toLowerCase() !== pr.name.toLowerCase() ? `<br><span style="color:var(--ink2)">ASAP unit: ${pr.unit}</span>` : '';
       tip.innerHTML = `<b>${pr.name}</b>${pr.region}${pr.ond ? ' · OND zone' : ''}${unitNote}<br>` +
-        (rec ? `${rpText(rec.rp, rec.n)} (z = ${rec.v.toFixed(2)})` : 'No matching ASAP unit') +
+        (rec ? `${rpText(rec.rp, rec.n, bio)} (z = ${rec.v.toFixed(2)})` : 'No matching ASAP unit') +
         (pr.unit && SH[pr.unit] != null ? `<br><span style="color:var(--ink2)">OND = ${SH[pr.unit].toFixed(0)}% of annual rain</span>` : '');
       tip.style.display = 'block';
       tip.style.left = Math.min(e.clientX + 14, innerWidth - 270) + 'px';
@@ -206,7 +207,7 @@ function drawMap(el, getRec, title) {
 }
 drawMap(document.getElementById('map-rain'), u => D.asap.spi[u], 'Rainfall return period map');
 let lc = 'range';
-const drawBio = () => drawMap(document.getElementById('map-bio'), u => (lc === 'range' ? D.asap.fpar_range : D.asap.fpar_crop)[u], 'Biomass return period map');
+const drawBio = () => drawMap(document.getElementById('map-bio'), u => (lc === 'range' ? D.asap.fpar_range : D.asap.fpar_crop)[u], 'Biomass return period map', true);
 drawBio();
 document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => {
   lc = b.dataset.lc;
@@ -227,22 +228,24 @@ const inSeason = allUnits.filter(u => !OFF(u));
 const dryIn = inSeason.filter(u => D.asap.spi[u].rp >= 5).length;
 document.getElementById('tiles').innerHTML = [
   [rpText(C.rp_octnov), `OND zones, Oct–Nov rain: ${C.octnov_pct}% of the 1991–2020 average, ${C.rank_wettest_octnov}th wettest of ${C.n_years} years (CHIRPS, observed)`],
-  [rpText(S5.rp_forecast), `SEAS5 December forecast for the OND zones, among past forecasts issued 1 December (${S5.percentile}th percentile; about ${S5.dec_calibrated_mm.toFixed(0)} mm against a 1981–2025 average of ${S5.dec_chirps_mean_mm.toFixed(0)} mm)`],
-  [rpText(S5.rp_ond_estimate), `OND zones, Oct–Dec total with the calibrated SEAS5 December (about ${S5.ond_estimate_mm.toFixed(0)} mm)`],
+  [rpText(S5.rp_forecast), `SEAS5 December forecast for the OND zones, among past forecasts issued 1 December (${S5.percentile}th percentile; calibrated to CHIRPS: about ${S5.dec_calibrated_mm.toFixed(0)} mm, or ${S5.dec_regression_mm.toFixed(0)} mm allowing for forecast error, against a 1981–2025 average of ${S5.dec_chirps_mean_mm.toFixed(0)} mm)`],
+  [rpText(S5.rp_ond_estimate), `OND zones, Oct–Dec total with the calibrated SEAS5 December (about ${S5.ond_estimate_mm.toFixed(0)} mm). Any December from ${S5.dec_same_rp_band_mm[0].toFixed(0)} to ${S5.dec_same_rp_band_mm[1].toFixed(0)} mm gives the same return period`],
   [`${dryRain} of 19`, 'OND zones with rain dry at 1-in-3 yrs or rarer (ASAP SPI-3, late Aug to 20 Nov)'],
   [`${dryBio} / ${dryCrop} of 19`, 'OND zones with rangeland / cropland biomass low at 1-in-5 yrs or rarer (11–20 Nov)'],
   [`${dryIn} of ${inSeason.length}`, 'zones where OND is a main season (20%+ of annual rain) with rain dry at 1-in-5 yrs or rarer'],
 ].map(([b, l]) => `<div class="tile"><div class="big">${b}</div><div class="lbl">${l}</div></div>`).join('');
 
 document.getElementById('summary').textContent =
-  'Rain in all 19 OND zones is normal or wetter than normal, most of all in Somali, and the SEAS5 forecast for December is also wet. In the southern OND zones (Gamo, Derashe, Alle, Burji, Konso), biomass was low in late October and has risen since: by 11\u201320 November rangeland was near normal and cropland was 1-in-3 to 1-in-5 years dry. Fafan\u2019s cropland biomass is low, but OND is a minor season there. June\u2013September before it was the driest since 1981 in CHIRPS over the JJAS framework zones, which include the southern OND zones.';
+  'Rain in all 19 OND zones is normal or wetter than normal, most of all in Somali, and the SEAS5 forecast for December is also wet. In the southern OND zones (Gamo, Derashe, Alle, Burji, Konso), biomass was low in late October and has risen since: by 11\u201320 November rangeland was near normal or slightly low and cropland was about 1-in-3 to 1-in-5 years low. Fafan\u2019s cropland biomass is low, but OND is a minor season there. June\u2013September before it was the driest in the CHIRPS record (1981\u20132026) over the JJAS framework zones, which include the southern OND zones.';
 
 (function () {
   const r = D.seas5.r_seas5_chirps_dec, n = D.seas5.n, z = Math.atanh(r), se = 1 / Math.sqrt(n - 3);
   document.getElementById('r5').textContent = `${r.toFixed(2)} (90% CI ${Math.tanh(z - 1.645 * se).toFixed(2)} to ${Math.tanh(z + 1.645 * se).toFixed(2)})`;
   document.getElementById('zerodec').textContent = rpText(C.rp_ond_dec_zero);
   const N = D.seas5_nov;
-  document.getElementById('nov5').textContent = `${N.percentile}th percentile of past November-issued forecasts, about ${N.dec_calibrated_mm.toFixed(0)} mm after calibration, r = ${N.r_seas5_chirps_dec.toFixed(2)}`;
+  document.getElementById('nov5').textContent = `${N.percentile}th percentile of past November-issued forecasts, but skill at that lead is low (r = ${N.r_seas5_chirps_dec.toFixed(2)})`;
+  document.getElementById('reg5').textContent = `about ${S5.dec_regression_mm.toFixed(0)} mm`;
+  document.getElementById('band5').textContent = `${S5.dec_same_rp_band_mm[0].toFixed(0)} to ${S5.dec_same_rp_band_mm[1].toFixed(0)}`;
   document.getElementById('shF').textContent = SH['Fafan'].toFixed(0);
   document.getElementById('shE').textContent = SH['Erer'].toFixed(0);
 })();
@@ -297,13 +300,13 @@ document.getElementById('summary').textContent =
 (function () {
   const rows = ONDU.map(u => ({u, r: D.asap.spi[u], b: D.asap.fpar_range[u], c: D.asap.fpar_crop[u]}))
     .sort((a, b) => (b.r ? b.r.rp : -99) - (a.r ? a.r.rp : -99));
-  const chip = rec => { if (!rec) return '–'; const c = cls(rec.rp);
+  const chip = (rec, bio) => { if (!rec) return '–'; const c = cls(rec.rp);
     const dark = ['d3', 'w2', 'w3'].includes(c.k);
-    return `<span class="chip" style="background:var(--${c.k});${dark ? 'color:#fff' : ''}">${rpText(rec.rp, rec.n)}</span>`; };
+    return `<span class="chip" style="background:var(--${c.k});${dark ? 'color:#fff' : ''}">${rpText(rec.rp, rec.n, bio)}</span>`; };
   const name = u => ({Alle: 'Alle', Amaro: 'Amaro (now Kore)'}[u] || u);
   let h = `<thead><tr><th>Zone</th><th>Rain, return period</th><th class="num">SPI-3</th><th>Rangeland biomass, return period</th><th class="num">FPAR z</th><th>Cropland biomass, return period</th><th class="num">OND share of annual rain</th></tr></thead><tbody>`;
   rows.forEach(({u, r, b, c}) => {
-    h += `<tr><td>${name(u)}</td><td>${chip(r)}</td><td class="num">${r ? r.v.toFixed(2) : '–'}</td><td>${chip(b)}</td><td class="num">${b ? b.v.toFixed(2) : '–'}</td><td>${chip(c)}</td><td class="num">${SH[u] != null ? SH[u].toFixed(0) + '%' : '–'}</td></tr>`;
+    h += `<tr><td>${name(u)}</td><td>${chip(r)}</td><td class="num">${r ? r.v.toFixed(2) : '–'}</td><td>${chip(b, true)}</td><td class="num">${b ? b.v.toFixed(2) : '–'}</td><td>${chip(c, true)}</td><td class="num">${SH[u] != null ? SH[u].toFixed(0) + '%' : '–'}</td></tr>`;
   });
   document.getElementById('zt').innerHTML = h + '</tbody>';
 })();
@@ -311,12 +314,12 @@ document.getElementById('summary').textContent =
 // ----- ASI table -----
 (function () {
   const A = D.asi;
-  let h = `<thead><tr><th>Region</th><th class="num">Crop area under stress, 2026</th><th class="num">Median, ${A.rows[0].first}–2025</th><th>Rank among ${A.rows[0].n} years (1 = most stressed)</th></tr></thead><tbody>`;
+  let h = `<thead><tr><th>Region</th><th class="num">Crop area under stress, 2026</th><th class="num">Median, ${A.rows[0].first}–2025</th><th>Rank among ${A.rows[0].n} years (1 = most stressed)</th><th>One dekad earlier</th></tr></thead><tbody>`;
   A.rows.slice().sort((a, b) => (a.asi === 0) - (b.asi === 0) || a.rank - b.rank).forEach(r => {
-    h += `<tr><td>${r.region}</td><td class="num">${r.asi.toFixed(1)}%</td><td class="num">${r.median.toFixed(1)}%</td><td>${r.asi === 0 ? 'no stress' : r.rank + ' of ' + r.n}</td></tr>`;
+    h += `<tr><td>${r.region}</td><td class="num">${r.asi.toFixed(1)}%</td><td class="num">${r.median.toFixed(1)}%</td><td>${r.asi === 0 ? 'no stress' : r.rank + ' of ' + r.n}</td><td>${r.prev_asi === 0 ? 'no stress' : r.prev_asi.toFixed(1) + '%, ' + r.prev_rank + ' of ' + r.n}</td></tr>`;
   });
   document.getElementById('asi').innerHTML = h + '</tbody>';
-  document.getElementById('asicap').textContent = `Dekad starting ${A.date}. Regions as in FAO's data (SNNPR = the former Southern Nations region). Somali is left out (very little cropland). This crop series does not cover the pastoral OND zones.`;
+  document.getElementById('asicap').textContent = `Dekad starting ${A.date} (one dekad earlier: ${A.prev_date}). Regions as in FAO's data (SNNPR = the former Southern Nations region). Somali is left out (very little cropland). This crop series does not cover the pastoral OND zones.`;
 })();
 </script>
 </body>

@@ -40,6 +40,15 @@ def read_asap(path):
     return a
 
 
+def yearly_counts(wide, start_year, units, rp_min=5):
+    """For each year, how many of `units` rank at 1-in-rp_min dry or rarer within the full record (2026 included)."""
+    w = wide.loc[list(units), start_year:YEAR]
+    n = w.shape[1]
+    ranks = w.rank(axis=1, method="max")  # 1 = driest; ties take the larger rank, as (allv <= v).sum() does
+    dry = ((n + 1) / ranks >= rp_min) & (w.le(w.median(axis=1), axis=0))
+    return {int(y): int(c) for y, c in dry.sum(axis=0).items()}
+
+
 def rp_table(wide, start_year, pct=False):
     """wide: index unit, columns year. Returns {unit: {v, rp, n}}; v = % of 1991–2020 mean if pct."""
     wide = wide.loc[:, start_year:YEAR]
@@ -58,6 +67,7 @@ ra = read_asap(dl / "asap_rain_range.csv")
 jj = ra[ra.md.isin(JJAS_DEK)].groupby(["region_name", "year"]).value.agg(["sum", "count"])
 jj = jj[jj["count"] == 12]["sum"].unstack("year")
 rain = rp_table(jj, 1989, pct=True)
+JJ_WIDE = jj
 
 # JJAS share of 1991–2020 annual rain
 rc = ra[ra.year.isin(CLIM)]
@@ -71,11 +81,11 @@ def fpar(path):
     f = read_asap(path)
     w = f[f.md.isin(BIO_DEK)].groupby(["region_name", "year"]).value.agg(["mean", "count"])
     w = w[w["count"] == len(BIO_DEK)]["mean"].unstack("year")
-    return rp_table(w, 2001)
+    return rp_table(w, 2001), w
 
 
-fpar_r = fpar(dl / "asap_zfpar_range.csv")
-fpar_c = fpar(dl / "asap_zfpar_crop.csv")
+fpar_r, FR_WIDE = fpar(dl / "asap_zfpar_range.csv")
+fpar_c, FC_WIDE = fpar(dl / "asap_zfpar_crop.csv")
 
 # ---------- framework JJAS zones -> ASAP units ----------
 zl = pd.read_csv(sys.argv[2])
@@ -101,6 +111,8 @@ manual = {
     "East Borena": "Borena", "East Guraghe": "Guraghe", "Mareko Special": "Guraghe",
     "Kebena Special": "Guraghe", "Hawassa town Admin": "Sidama", "North Gojam": "West Gojam",
     "Bahir Dar town Admin": "West Gojam",
+    # 2025 COD "Area 1-3" (region "Contested"): by centroid inside GAUL Western, North Western and Southern Tigray
+    "Area 1": "Western", "Area 2": "North Western", "Area 3": "Southern",
 }
 feats = []
 for f in g["features"]:
@@ -142,15 +154,16 @@ r = pd.read_csv(dl / "rain.csv", parse_dates=["date"])
 r = r[(r.adm_level == 2) & r.PCODE.isin(zl.adm2_pcode)]
 r["md"] = r.date.dt.strftime("%m-%d")
 r["year"] = r.date.dt.year
-wts = r.groupby("PCODE").n_pixels.max()
-r["w"] = r.PCODE.map(wts)
+r["w"] = r.n_pixels  # per WFP unit: ET0307 and ET1401 each carry several units
 jr = r[r.md.isin(JJAS_DEK)]
 yr = jr.groupby(["year", "md"]).apply(lambda d: (d.rfh * d.w).sum() / d.w.sum()).groupby("year").agg(["sum", "count"])
 yr = yr[yr["count"] == 12]["sum"]
 series = [dict(year=int(y), jjas=round(float(v), 1)) for y, v in yr.items()]
 chirps = dict(
     series=series,
-    n_units=int(r.PCODE.nunique()),
+    n_units=int(r.adm_id.nunique()),
+    n_pcodes=int(r.PCODE.nunique()),
+    prev_low=dict(year=int(yr.loc[: YEAR - 1].idxmin()), mm=round(float(yr.loc[: YEAR - 1].min()), 1)),
     clim=round(float(yr.loc[CLIM].mean()), 1),
     pct=round(float(100 * yr[YEAR] / yr.loc[CLIM].mean())),
     rp=signed_rp(yr.loc[: YEAR - 1].values, yr[YEAR])[0],
@@ -164,7 +177,10 @@ a = pd.read_csv(dl / "fao_asi_s1.csv", skipinitialspace=True)
 a.columns = a.columns.str.strip()
 a["Date"] = pd.to_datetime(a.Date)
 latest = a.Date.max()
+prev = a[a.Date < latest].Date.max()
 x = a[a.Date.dt.strftime("%m-%d") == latest.strftime("%m-%d")].pivot_table(
+    index=a.Date.dt.year, columns="Province", values="Data")
+xp = a[a.Date.dt.strftime("%m-%d") == prev.strftime("%m-%d")].pivot_table(
     index=a.Date.dt.year, columns="Province", values="Data")
 asi = []
 for prov in ["Tigray", "Afar", "Amhara", "Oromia", "SNNPR", "Beneshangul Gumu", "Gambela"]:
@@ -174,7 +190,8 @@ for prov in ["Tigray", "Afar", "Amhara", "Oromia", "SNNPR", "Beneshangul Gumu", 
     v = col[YEAR]
     asi.append(dict(region=prov.replace("Beneshangul Gumu", "Benishangul-Gumuz"), asi=round(float(v), 1),
                     median=round(float(col.loc[: YEAR - 1].median()), 1),
-                    rank=int((col >= v).sum()), n=int(len(col)), first=int(col.index.min())))
+                    rank=int((col >= v).sum()), n=int(len(col)), first=int(col.index.min()),
+                    prev_asi=round(float(xp[prov][YEAR]), 1), prev_rank=int((xp[prov].dropna() >= xp[prov][YEAR]).sum())))
 
 out = dict(
     asap=dict(rain=rain, fpar_range=fpar_r, fpar_crop=fpar_c, share=share),
@@ -184,7 +201,9 @@ out = dict(
     zones=roundgeo(dict(type="FeatureCollection", features=feats)),
     regions=roundgeo(dict(type="FeatureCollection", features=adm1_feats)),
     chirps=chirps,
-    asi=dict(rows=asi, date=str(latest.date())),
+    asi=dict(rows=asi, date=str(latest.date()), prev_date=str(prev.date())),
+    counts=dict(rain=yearly_counts(JJ_WIDE, 1989, JJAS_UNITS), fpar_range=yearly_counts(FR_WIDE, 2001, JJAS_UNITS),
+                fpar_crop=yearly_counts(FC_WIDE, 2001, JJAS_UNITS)),
 )
 Path(sys.argv[3]).write_text(json.dumps(out, separators=(",", ":")))
 

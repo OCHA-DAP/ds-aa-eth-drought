@@ -44,7 +44,11 @@ s5_now = vals[2026]
 
 # empirical (Weibull) non-exceedance probability of the 2026 forecast among past forecasts
 p = ((s5_hist < s5_now).sum() + 0.5 * (s5_hist == s5_now).sum() + 0.5) / (len(s5_hist) + 1)
-dec_cal = float(np.quantile(ch_hist, p))
+# same (n+1) plotting position on both sides of the mapping
+dec_cal = float(np.quantile(ch_hist, p, method="weibull"))
+# allowing for forecast error: least-squares regression of CHIRPS December on the forecast
+slope, icept = np.polyfit(s5_hist, ch_hist, 1)
+dec_reg = float(slope * s5_now + icept)
 # forecast return period among past forecasts (dry side if below median)
 allv = np.append(s5_hist, s5_now)
 n = len(allv)
@@ -53,7 +57,16 @@ rp_fc = (n + 1) / (allv <= s5_now).sum() if s5_now <= np.median(allv) else -(n +
 ond_hist = np.array([d["octnov"] + d["dec"] for d in D["chirps"]["series"] if d["dec"] is not None and d["year"] < 2026])
 est = on26 + dec_cal
 allo = np.append(ond_hist, est)
-rp_ond = (len(allo) + 1) / (allo <= est).sum() if est <= np.median(allo) else -(len(allo) + 1) / (allo >= est).sum()
+def rp_of(e):
+    a = np.append(ond_hist, e)
+    return (len(a) + 1) / (a <= e).sum() if e <= np.median(a) else -(len(a) + 1) / (a >= e).sum()
+
+
+rp_ond = rp_of(est)
+# range of December totals that give the same Oct–Dec return period
+grid = np.round(np.arange(0, 80.01, 0.1), 1)
+same = [g for g in grid if rp_of(on26 + g) == rp_ond]
+band = (min(same), max(same))
 # skill check: correlation of SEAS5 Nov-issued December with CHIRPS December
 r = float(np.corrcoef(s5_hist, ch_hist)[0, 1])
 
@@ -65,9 +78,11 @@ out = dict(
     s5_pct_of_hindcast_mean=round(100 * s5_now / s5_hist.mean()),
     percentile=round(100 * p),
     rp_forecast=round(rp_fc, 1),
-    dec_calibrated_mm=round(dec_cal, 1),
+    dec_calibrated_mm=round(dec_cal, 2),
+    dec_regression_mm=round(dec_reg, 2),
+    dec_same_rp_band_mm=[float(band[0]), float(band[1])],
     dec_chirps_mean_mm=round(float(ch_hist.mean()), 1),
-    ond_estimate_mm=round(est, 1),
+    ond_estimate_mm=round(est, 2),
     rp_ond_estimate=round(rp_ond, 1),
     r_seas5_chirps_dec=round(r, 2),
     n=len(hist_years),

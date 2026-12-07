@@ -74,6 +74,8 @@ manual = {
     ("Hawassa town Admin", None): "Sidama",
     ("North Gojam", None): "West Gojam",
     ("Bahir Dar town Admin", None): "West Gojam",
+    # 2025 COD "Area 1-3" (region "Contested"): by centroid inside GAUL Western, North Western and Southern Tigray
+    ("Area 1", None): "Western", ("Area 2", None): "North Western", ("Area 3", None): "Southern",
 }
 asap_units = set(spi) | set(fpar_r)
 OND_NAMES = {  # framework OND zones (COD v03), by v04 name; Ari / East Borena were parts of v03 South Omo / Borena
@@ -170,7 +172,10 @@ a = pd.read_csv(dl / "fao_asi_s1.csv", skipinitialspace=True)
 a.columns = a.columns.str.strip()
 a["Date"] = pd.to_datetime(a.Date)
 latest = a.Date.max()
+prev = a[a.Date < latest].Date.max()
 x = a[a.Date.dt.strftime("%m-%d") == latest.strftime("%m-%d")].pivot_table(
+    index=a.Date.dt.year, columns="Province", values="Data")
+xp = a[a.Date.dt.strftime("%m-%d") == prev.strftime("%m-%d")].pivot_table(
     index=a.Date.dt.year, columns="Province", values="Data")
 asi = []
 for prov in ["Tigray", "Afar", "Amhara", "Oromia", "SNNPR", "Beneshangul Gumu", "Gambela"]:
@@ -180,7 +185,8 @@ for prov in ["Tigray", "Afar", "Amhara", "Oromia", "SNNPR", "Beneshangul Gumu", 
     v = col[YEAR]
     asi.append(dict(region=prov.replace("Beneshangul Gumu", "Benishangul-Gumuz"), asi=round(float(v), 1),
                     median=round(float(col.loc[: YEAR - 1].median()), 1),
-                    rank=int((col >= v).sum()), n=int(len(col)), first=int(col.index.min())))
+                    rank=int((col >= v).sum()), n=int(len(col)), first=int(col.index.min()),
+                    prev_asi=round(float(xp[prov][YEAR]), 1), prev_rank=int((xp[prov].dropna() >= xp[prov][YEAR]).sum())))
 
 # OND share of 1991–2020 annual rainfall per ASAP unit (ASAP dekadal rainfall, rangeland mask)
 ra = pd.read_csv(dl / "asap_rain_range.csv")
@@ -203,7 +209,7 @@ out = dict(
     zones=roundgeo(dict(type="FeatureCollection", features=feats)),
     regions=roundgeo(dict(type="FeatureCollection", features=adm1_feats)),
     chirps=chirps,
-    asi=dict(rows=asi, date=str(latest.date())),
+    asi=dict(rows=asi, date=str(latest.date()), prev_date=str(prev.date())),
 )
 Path(sys.argv[2]).write_text(json.dumps(out, separators=(",", ":")))
 print("units spi", len(spi), "fpar_r", len(fpar_r), "fpar_c", len(fpar_c))
