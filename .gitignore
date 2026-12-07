@@ -9,6 +9,7 @@ _targets/*
 
 data/*
 *.html
+!pages/**/*.html
 venv/*
 .vscode
 

@@ -5,6 +5,14 @@
 Thie repository contains analysis for the 2024
 trigger.
 
+**Site:** <https://ocha-dap.github.io/ds-aa-eth-drought/>
+
+## Pages site
+
+The site is published from `pages/` on `main` by `.github/workflows/deploy-pages.yml`.
+The landing page links to each product, and each product sits under its own path
+(for example `/jjas-2026/`). See `pages/README.md` to add a page.
+
 ## Directory structure
 
 The code in this repository is organized as follows:
