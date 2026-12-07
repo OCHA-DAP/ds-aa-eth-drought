@@ -32,6 +32,7 @@ Other inputs:
 
 - Framework JJAS zone list: `ds-aa-eth-drought/exploration/Ethiopia JJAS zones.csv` (dev blob, `projects` container).
 - SEAS5 ensemble-mean COGs: `seas5/monthly/processed/precip_em_i{YYYY}-{MM}-01_lt{L}.tif` (prod blob, `raster` container).
+- ERA5 monthly COGs: `era5/monthly/processed/precip_reanalysis_v{YYYY}-{MM}-01.tif` (prod blob, `raster` container), for the JJAS ERA5 map.
 - 0.5° monthly rain grids from `ds-precip-intercomparison` (`cache/packed/*.npz`) for the JJAS product comparison.
 
 ## OND page
@@ -46,10 +47,13 @@ The scripts expect this layout: `page/data.json`, `out/`.
 
 ## JJAS page
 
-The scripts expect this layout: `jjas/page/data.json`, `jjas/products.json`.
+The scripts expect this layout: `jjas/page/data.json`, `jjas/products.json`, `jjas/era5_units.json`.
 
-1. `jjas_build_page_data.py <dl> <jjas_zones.csv> jjas/page/data.json`
+1. `jjas_build_page_data.py <dl> <jjas_zones.csv> jjas/page/data.json` (first run: for the zone outlines).
 2. `jjas_products.py <packed_dir> jjas/page/data.json jjas/products.json`
-3. `jjas_build_page_data.py` again, so `products.json` is included, then inline into `jjas_template.html`.
+3. `jjas_era5_units.py jjas/page/data.json jjas/era5_units.json` (reads ERA5 from the blob with `ocha-stratus`; add `--with ocha-stratus --with 'sqlalchemy<2.1' --with rioxarray --python 3.12`).
+4. `jjas_build_page_data.py` again, so `products.json` and `era5_units.json` are included, then inline into `jjas_template.html`.
+
+The page has one return-period map per dataset: CHIRPS (JRC ASAP), ERA5, rangeland and cropland biomass, and the FAO crop stress index. A switch shows every figure either as recorded or with each zone's straight-line trend removed (fitted to the years before 2026, so the dry year does not pull the line; distances from the line are divided by their expected spread before ranking, the standard regression correction). The crop stress index stays as recorded, because a straight line through a share of cropland that is 0% in many years goes below 0%. The page opens with the trend removed; a link ending in `#as-recorded` opens the other view. Zones where 2026 is the driest (or lowest) value in that dataset's record get their own class. The map headers lead with the count of zones at 1-in-5 or rarer, because the record counts change with the copy of the data (see the page's Method section).
 
 `jjas_checks.py` covers GPCC gauge counts, rain against biomass by region, and the biomass window.

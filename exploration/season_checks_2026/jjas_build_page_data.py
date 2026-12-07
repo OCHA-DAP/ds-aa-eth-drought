@@ -49,17 +49,71 @@ def yearly_counts(wide, start_year, units, rp_min=5):
     return {int(y): int(c) for y, c in dry.sum(axis=0).items()}
 
 
-def rp_table(wide, start_year, pct=False):
-    """wide: index unit, columns year. Returns {unit: {v, rp, n}}; v = % of 1991–2020 mean if pct."""
+def rp_table(wide, start_year, pct=False, clim=CLIM):
+    """wide: index unit, columns year. Returns {unit: {v, rp, n}}; v = % of the `clim` mean if pct."""
     wide = wide.loc[:, start_year:YEAR]
     out = {}
     for unit, row in wide.iterrows():
         if not np.isfinite(row.get(YEAR, np.nan)):
             continue
         rp, n = signed_rp(row.loc[: YEAR - 1].values, row[YEAR])
-        v = 100 * row[YEAR] / row.loc[CLIM].mean() if pct else row[YEAR]
+        v = 100 * row[YEAR] / row.loc[clim].mean() if pct else row[YEAR]
         out[unit] = dict(v=round(float(v), 2), rp=rp, n=n)
     return out
+
+
+def line_departures(years, values, year_new):
+    """Straight line fitted to (years, values); departures put on one scale for ranking.
+    The fitted years' departures are shrunk by the fit (variance factor 1 - h) and the new year's is an
+    extrapolation (1 + h), so each is divided by the square root of its factor. Returns the scaled
+    departures of the fitted years, the scaled and plain departure of the new year (given its value
+    later), the line's value in year_new and the slope."""
+    x = np.asarray(years, float); y = np.asarray(values, float); n = len(x)
+    b, a = np.polyfit(x, y, 1)
+    sxx = ((x - x.mean()) ** 2).sum()
+    h = 1 / n + (x - x.mean()) ** 2 / sxx
+    h_new = 1 / n + (year_new - x.mean()) ** 2 / sxx
+    scaled = (y - (a + b * x)) / np.sqrt(1 - h)
+    return scaled, np.sqrt(1 + h_new), a + b * year_new, b
+
+
+def detrend(wide, start_year):
+    """Per row, a straight line fitted to start_year..YEAR-1 (2026 left out so the dry year doesn't pull the line).
+    Returns departures from the line on one scale for ranking (every year, 2026 included), the plain 2026
+    departure, the line's YEAR value and its slope, per row."""
+    w = wide.loc[:, start_year:YEAR]
+    res = w * np.nan
+    plain26, fit26, slope = {}, {}, {}
+    for u, row in w.iterrows():
+        hist = row.loc[: YEAR - 1].dropna()
+        if len(hist) < 10:
+            continue
+        sc, k_new, f26, b = line_departures(hist.index.values, hist.values, YEAR)
+        res.loc[u, hist.index] = sc
+        if np.isfinite(row.get(YEAR, np.nan)):
+            plain26[u] = row[YEAR] - f26
+            res.loc[u, YEAR] = plain26[u] / k_new
+        fit26[u], slope[u] = f26, b
+    return res, plain26, fit26, slope
+
+
+def rp_table_dt(wide, start_year, pct=False):
+    """As rp_table, on departures from each row's trend. v = % of the trend's YEAR value if pct, else the
+    plain departure. No percentage where the line has fallen below half the 1991-2020 mean (ERA5 in the
+    south-east, for example), since a percentage of it means little."""
+    res, plain26, fit26, _ = detrend(wide, start_year)
+    out = {}
+    for u, row in res.iterrows():
+        if u not in plain26:
+            continue
+        rp, n = signed_rp(row.loc[: YEAR - 1].values, row[YEAR])
+        if pct:
+            ok = fit26[u] > 0.5 * wide.loc[u, CLIM].mean()
+            v = 100 * wide.loc[u, YEAR] / fit26[u] if ok else None
+        else:
+            v = plain26[u]
+        out[u] = dict(v=None if v is None else round(float(v), 2), rp=rp, n=n)
+    return out, res
 
 
 # ---------- per-unit JJAS rain (ASAP dekadal rainfall, CHIRPS) ----------
@@ -68,6 +122,7 @@ jj = ra[ra.md.isin(JJAS_DEK)].groupby(["region_name", "year"]).value.agg(["sum",
 jj = jj[jj["count"] == 12]["sum"].unstack("year")
 rain = rp_table(jj, 1989, pct=True)
 JJ_WIDE = jj
+rain_dt, JJ_RES = rp_table_dt(jj, 1989, pct=True)
 
 # JJAS share of 1991–2020 annual rain
 rc = ra[ra.year.isin(CLIM)]
@@ -86,6 +141,8 @@ def fpar(path):
 
 fpar_r, FR_WIDE = fpar(dl / "asap_zfpar_range.csv")
 fpar_c, FC_WIDE = fpar(dl / "asap_zfpar_crop.csv")
+fpar_r_dt, FR_RES = rp_table_dt(FR_WIDE, 2001)
+fpar_c_dt, FC_RES = rp_table_dt(FC_WIDE, 2001)
 
 # ---------- framework JJAS zones -> ASAP units ----------
 zl = pd.read_csv(sys.argv[2])
@@ -97,8 +154,18 @@ for _, row in zl.iterrows():
     u = z_manual.get(row.adm2_name) or lower.get(row.adm2_name.lower())
     zones.append(dict(pcode=row.adm2_pcode, name=row.adm2_name, region=row.adm1_name, unit=u))
 JJAS_UNITS = {z["unit"] for z in zones if z["unit"]}
-print("framework zones", len(zones), "mapped to units", len(JJAS_UNITS),
-      "unmapped", [z["name"] for z in zones if not z["unit"]])
+
+# ---------- ERA5 June–September per unit (jjas_era5_units.py; made from this script's first-run zones) ----------
+e5_path = Path(sys.argv[3]).parent.parent / "era5_units.json"
+E5_WIDE = E5_RES = None
+era5 = era5_dt = {}
+if e5_path.exists():
+    E5_WIDE = pd.DataFrame(json.load(open(e5_path))["jjas_mm"]).rename(columns=int).sort_index(axis=1)
+    era5 = rp_table(E5_WIDE, 1981, pct=True)
+    era5_dt, E5_RES = rp_table_dt(E5_WIDE, 1981, pct=True)
+else:
+    print("no", e5_path, "yet: ERA5 map left empty; run jjas_era5_units.py and build again")
+
 
 # ---------- ASAP unit -> COD v04 zones (map geometry) ----------
 g = json.load(open(dl / "cod" / "eth_admin2.geojson"))
@@ -114,6 +181,9 @@ manual = {
     # 2025 COD "Area 1-3" (region "Contested"): by centroid inside GAUL Western, North Western and Southern Tigray
     "Area 1": "Western", "Area 2": "North Western", "Area 3": "Southern",
 }
+ASI_REGION = {"Tigray": "Tigray", "Contested": "Tigray", "Afar": "Afar", "Amhara": "Amhara", "Oromia": "Oromia",
+              "Benishangul-Gumuz": "Benishangul-Gumuz", "Gambela": "Gambela", "Central Ethiopia": "SNNPR",
+              "South Ethiopia": "SNNPR", "Sidama": "SNNPR", "South West Ethiopia": "SNNPR"}
 feats = []
 for f in g["features"]:
     p = f["properties"]
@@ -125,7 +195,8 @@ for f in g["features"]:
         unit = lower.get(name.lower())
     geom = shape(f["geometry"]).simplify(0.02, preserve_topology=True)
     feats.append(dict(type="Feature", geometry=mapping(geom),
-                      properties=dict(name=name, region=reg, unit=unit, fw=unit in JJAS_UNITS)))
+                      properties=dict(name=name, region=reg, unit=unit, fw=unit in JJAS_UNITS,
+                                      asi_region=ASI_REGION.get(reg))))
 
 fw_outline = unary_union([shape(f["geometry"]).buffer(0) for f in g["features"]
                           if (manual.get(f["properties"]["adm2_name"]) or ("Sidama" if f["properties"]["adm1_name"] == "Sidama" else lower.get(f["properties"]["adm2_name"].lower()))) in JJAS_UNITS])
@@ -171,6 +242,20 @@ chirps = dict(
     n_years=int(len(yr)),
     versions=sorted(r[(r.year == YEAR) & r.md.isin(JJAS_DEK)].version.unique().tolist()),
 )
+# trend removed: line fitted to 1981..YEAR-1, ranked on the scaled departures; the chart shows each year
+# shifted to the line's 2026 level (plain departures)
+hist = yr.loc[: YEAR - 1]
+sc, k_new, f26, b = line_departures(hist.index.values, hist.values, YEAR)
+sc = pd.Series(sc, index=hist.index)
+sc[YEAR] = (yr[YEAR] - f26) / k_new
+adj = yr - b * (yr.index.values - YEAR)
+chirps["dt"] = dict(
+    series=[dict(year=int(y), jjas=round(float(v), 1)) for y, v in adj.items()],
+    rp=signed_rp(sc.loc[: YEAR - 1].values, sc[YEAR])[0],
+    rank_driest=int((sc <= sc[YEAR]).sum()), n_years=int(len(sc)),
+    trend26=round(float(f26), 1), pct=round(float(100 * yr[YEAR] / f26)), slope10=round(float(10 * b), 1),
+    prev_low=dict(year=int(sc.loc[: YEAR - 1].idxmin()), mm=round(float(adj[int(sc.loc[: YEAR - 1].idxmin())]), 1)),
+)
 
 # ---------- FAO ASI (main-season crops, region) ----------
 a = pd.read_csv(dl / "fao_asi_s1.csv", skipinitialspace=True)
@@ -182,6 +267,8 @@ x = a[a.Date.dt.strftime("%m-%d") == latest.strftime("%m-%d")].pivot_table(
     index=a.Date.dt.year, columns="Province", values="Data")
 xp = a[a.Date.dt.strftime("%m-%d") == prev.strftime("%m-%d")].pivot_table(
     index=a.Date.dt.year, columns="Province", values="Data")
+# Not detrended: a share of cropland that is 0 in many years; a straight line through it goes below 0,
+# which would make a year with no stress rank as stressed.
 asi = []
 for prov in ["Tigray", "Afar", "Amhara", "Oromia", "SNNPR", "Beneshangul Gumu", "Gambela"]:
     col = x[prov].dropna()
@@ -191,10 +278,13 @@ for prov in ["Tigray", "Afar", "Amhara", "Oromia", "SNNPR", "Beneshangul Gumu", 
     asi.append(dict(region=prov.replace("Beneshangul Gumu", "Benishangul-Gumuz"), asi=round(float(v), 1),
                     median=round(float(col.loc[: YEAR - 1].median()), 1),
                     rank=int((col >= v).sum()), n=int(len(col)), first=int(col.index.min()),
-                    prev_asi=round(float(xp[prov][YEAR]), 1), prev_rank=int((xp[prov].dropna() >= xp[prov][YEAR]).sum())))
+                    prev_asi=round(float(xp[prov][YEAR]), 1), prev_rank=int((xp[prov].dropna() >= xp[prov][YEAR]).sum()),
+                    # more stress = the "dry" side, so rank the negated index
+                    rp=signed_rp(-col.loc[: YEAR - 1].values, -v)[0]))
 
 out = dict(
-    asap=dict(rain=rain, fpar_range=fpar_r, fpar_crop=fpar_c, share=share),
+    asap=dict(rain=rain, fpar_range=fpar_r, fpar_crop=fpar_c, share=share, era5=era5,
+              rain_dt=rain_dt, fpar_range_dt=fpar_r_dt, fpar_crop_dt=fpar_c_dt, era5_dt=era5_dt),
     fw_zones=zones,
     fw_outline=roundgeo(mapping(fw_outline)),
     products=json.load(open(Path(sys.argv[3]).parent.parent / "products.json")),
@@ -203,7 +293,11 @@ out = dict(
     chirps=chirps,
     asi=dict(rows=asi, date=str(latest.date()), prev_date=str(prev.date())),
     counts=dict(rain=yearly_counts(JJ_WIDE, 1989, JJAS_UNITS), fpar_range=yearly_counts(FR_WIDE, 2001, JJAS_UNITS),
-                fpar_crop=yearly_counts(FC_WIDE, 2001, JJAS_UNITS)),
+                fpar_crop=yearly_counts(FC_WIDE, 2001, JJAS_UNITS),
+                rain_dt=yearly_counts(JJ_RES, 1989, JJAS_UNITS), fpar_range_dt=yearly_counts(FR_RES, 2001, JJAS_UNITS),
+                fpar_crop_dt=yearly_counts(FC_RES, 2001, JJAS_UNITS),
+                **({"era5": yearly_counts(E5_WIDE, 1981, JJAS_UNITS), "era5_dt": yearly_counts(E5_RES, 1981, JJAS_UNITS)}
+                   if E5_WIDE is not None else {})),
 )
 Path(sys.argv[3]).write_text(json.dumps(out, separators=(",", ":")))
 
