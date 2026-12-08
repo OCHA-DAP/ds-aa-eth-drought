@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ethiopia: MAM 2026 rainfall and vegetation check</title>
+<style>
+  :root {
+    --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink2: #666666; --rule: #e2e2e2;
+    --d4: #6d0f13; --d3: #b8262b; --d2: #e8696a; --n0: #e6e6e6; --w2: #338ced; --w3: #1757ac; --w4: #0c2f66;
+    --nodata: #ffffff; --outline: #191919;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink2: #9c9c9c; --rule: #333333;
+      --d4: #ff9c9c; --d3: #e0484c; --d2: #b23a3c; --n0: #383838; --w2: #2f6fb8; --w3: #5aa2f0; --w4: #9ccaff;
+      --nodata: #191919; --outline: #efefef;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 17px; margin: 26px 0 4px; }
+  .sub { color: var(--ink2); margin: 0 0 18px; }
+  .card { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 16px; margin-top: 10px; }
+  .cap { color: var(--ink2); font-size: 12.5px; margin: 6px 0 0; }
+  svg { display: block; width: 100%; height: auto; }
+  .zone { stroke: var(--surface); stroke-width: 0.6; }
+  .zone:hover { stroke: var(--ink); stroke-width: 1.4; }
+  .offhatch { pointer-events: none; }
+  .regline { fill: none; stroke: var(--ink2); stroke-width: 0.6; pointer-events: none; opacity: .7; }
+  .fwline { fill: none; stroke: var(--outline); stroke-width: 1.8; pointer-events: none; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; font-size: 12.5px; color: var(--ink2); }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .sw { width: 14px; height: 14px; border-radius: 3px; display: inline-block; border: 1px solid var(--rule); }
+  .swline { width: 18px; height: 0; border-top: 2px solid var(--outline); display: inline-block; }
+  .seg { display: inline-flex; border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; }
+  .seg button { font: inherit; border: 0; background: var(--surface); color: var(--ink2); cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+  #tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--rule);
+         border-radius: 6px; padding: 7px 9px; font-size: 12.5px; box-shadow: 0 2px 8px rgba(0,0,0,.15); display: none; max-width: 260px; z-index: 10; }
+  #tip b { display: block; margin-bottom: 2px; }
+  details { margin-top: 30px; }
+  summary { cursor: pointer; font-weight: 600; }
+  details li { margin: 4px 0; }
+  .mapgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  @media (max-width: 1000px) { .mapgrid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 560px) { .mapgrid { grid-template-columns: 1fr; } }
+  .mapgrid .card { margin-top: 0; padding: 10px 12px; }
+  .mapgrid h3 { font-size: 14px; margin: 0; }
+  .mapgrid .msub { color: var(--ink2); font-size: 12px; margin: 2px 0 0; line-height: 1.35; }
+  .mapgrid .mcount { font-size: 12px; margin: 4px 0 2px; }
+  .mapgrid .legend { flex-direction: column; gap: 5px; margin-top: 4px; }
+  .modebar { position: sticky; top: 0; z-index: 6; background: var(--page); display: flex; flex-wrap: wrap; align-items: center;
+             gap: 6px 12px; padding: 8px 0; margin: 10px 0 0; border-bottom: 1px solid var(--rule); }
+  .modebar .mlabel { font-weight: 600; font-size: 13.5px; }
+  .modebar .seg button { font-size: 13px; padding: 4px 12px; }
+  .modebar .mnote { color: var(--ink2); font-size: 12.5px; flex: 1 1 320px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ethiopia: rainfall and vegetation in the MAM 2026 season</h1>
+  <p class="sub">March–May 2026, all observed: CHIRPS and vegetation from JRC ASAP, and ERA5. Updated 7 December 2026.</p>
+
+  <p id="summary"></p>
+  <div class="modebar">
+    <span class="mlabel">Long-term trend</span>
+    <div class="seg" role="group" aria-label="Long-term trend">
+      <button data-mode="dt" aria-pressed="true">Trend removed</button><button data-mode="raw" aria-pressed="false">As recorded</button>
+    </div>
+    <span class="mnote" id="modenote"></span>
+  </div>
+
+  <h2>Return periods by zone, one map per dataset</h2>
+  <p class="sub">Each map ranks 2026 against that dataset's own record for each zone. With the trend removed, the ranking uses how far 2026 falls from the zone's trend line. Zones where 2026 is the driest or wettest (lowest or highest) in the record have their own class. Black outline: the <span class="nfw"></span> MAM framework zones.</p>
+  <div class="mapgrid" id="mapgrid"></div>
+  <p class="cap" id="gridcap"></p>
+
+  <details id="method">
+    <summary>Method and caveats</summary>
+    <ul>
+      <li><b>Return periods:</b> Weibull, (n + 1) / rank. Ranked from the driest when the 2026 value is at or below the median, otherwise from the wettest. When 2026 is the lowest or highest value in the record, the page says "driest of N years" (or wettest) instead of a return period.</li>
+      <li><b>Rain, CHIRPS:</b> JRC ASAP dekadal rainfall (CHIRPS) on the rangeland mask, summed over the nine March–May dekads per unit and ranked against 1989–2025. Percentages are against 1991–2020.</li>
+      <li><b>Rain, ERA5:</b> ERA5 monthly reanalysis from the team's blob, March–May total over each ASAP unit (built from the 2025 zones that map to it), regridded to 0.05° before averaging and ranked against 1981–2025. <span id="era5gap"></span></li>
+      <li><b>Biomass:</b> JRC ASAP FPAR z-score (MODIS), averaged over the six April–May dekads and ranked against 2001–2025. Cropland uses the year-round crop mask. Rain normally peaks from mid-April to mid-May, so May–June is also a fair window. In 2026 the choice matters: with May–June, <span id="bioalt"></span>.</li>
+      <li><b>Trend removed:</b> for each zone and dataset, a straight line is fitted to the years before 2026, over the same years used for ranking (CHIRPS from 1989, ERA5 from 1981, biomass from 2001). 2026 is left out of the fit, so that 2026 does not affect the line. The fitted years' distances from the line, and 2026's, are each divided by their expected spread (the standard regression correction) before ranking; without this, records come out about a quarter too often. Rain percentages are then against the line's 2026 value. No percentage is shown where the line has fallen below half the 1991–2020 average.</li>
+      <li><b>Map classes:</b> within 1-in-3, 1-in-3 to 10, 1-in-10 or rarer, and the record, on each side. With these record lengths, the 1-in-10-or-rarer class below the record holds the 2nd and 3rd driest (or wettest) year for CHIRPS (38 years), the 2nd to 4th for ERA5 (46 years), and only the 2nd for biomass (26 years).</li>
+      <li><b>Zone counts:</b> in the map headers, each earlier year is ranked within the same record as 2026 (2026 included) and counted the same way. Zones tend to be dry or wet together, so most years have few zones at 1-in-5 or rarer and a few years have very many; the headers give the median over earlier years and the highest earlier year.</li>
+      <li><b>Hatching:</b> March–May share of 1991–2020 annual rain from JRC ASAP dekadal rainfall per unit. <span id="offzones"></span></li>
+      <li><b>Maps:</b> ASAP units (GAUL) joined by name to the 2025 COD zones. Zones created after the GAUL boundaries take their parent unit's values. The 2025 boundaries' Areas 1, 2 and 3 take the values of the Tigray units they lie in (Western, North Western and Southern). Mahi /Zone 6 (Afar) has no ASAP unit and shows no data. The framework zone list uses 2021 boundaries.</li>
+      <li><b>No crop stress map:</b> the FAO Agricultural Stress Index (GIEWS ASIS) country file has values for regions only, 11 regions for the 62 zones. Its first season starts in March–April in the south, in May–June in the west and north-west, and in July–August in the north-east and eastern highlands, so a region's March–May value mixes cropland in season with cropland where the season has not started.</li>
+      <li><b>Framework context:</b> the MAM window (in development) uses the SEAS5 forecast issued in February. This page shows what was observed.</li>
+    </ul>
+  </details>
+</main>
+<div id="tip"></div>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent);
+const tip = document.getElementById('tip');
+
+// ----- classes -----
+// rec = {rp, n}: rank 1 of n (|rp| = n + 1) gets its own class
+const isRecord = rec => rec.n && Math.abs(rec.rp) >= rec.n + 0.95;
+const CLASSES = [
+  // above 1-in-10 and short of a record: the 2nd–3rd year for CHIRPS (n 38), 2nd–4th for ERA5 (46), 2nd only for biomass (26)
+  {k: 'd4', lbl: 'Driest or lowest on record', test: (r, rec) => r > 0 && isRecord(rec)},
+  {k: 'd3', lbl: 'Dry or low, 1-in-10 yrs or rarer', test: r => r >= 10},
+  {k: 'd2', lbl: 'Dry or low, 1-in-3 to 10', test: r => r >= 3 && r < 10},
+  {k: 'n0', lbl: 'Within 1-in-3 either way', test: r => Math.abs(r) < 3},
+  {k: 'w2', lbl: 'Wet or high, 1-in-3 to 10', test: r => r <= -3 && r > -10},
+  {k: 'w4', lbl: 'Wettest or highest on record', test: (r, rec) => r < 0 && isRecord(rec)},
+  {k: 'w3', lbl: 'Wet or high, 1-in-10 yrs or rarer', test: r => r <= -10},
+];
+const cls = rec => rec == null || rec.rp == null ? null : CLASSES.find(c => c.test(rec.rp, rec));
+const LEGEND_ORDER = ['d4', 'd3', 'd2', 'n0', 'w2', 'w3', 'w4'];
+// kind: 'rain' (dry/wet) or 'bio' (low/high)
+const WORDS = {rain: ['driest', 'wettest', 'dry', 'wet'], bio: ['lowest', 'highest', 'low', 'high']};
+const rpText = (rec, kind) => {
+  if (!rec) return 'no data';
+  const w = WORDS[kind || 'rain'];
+  const a = Math.abs(rec.rp), lowSide = rec.rp > 0;
+  if (a < 1.05) return 'median';
+  if (isRecord(rec)) return `${lowSide ? w[0] : w[1]} of ${rec.n} yrs`;
+  return `1-in-${a.toFixed(1)} yrs ${lowSide ? w[2] : w[3]}`;
+};
+const legendHTML = LEGEND_ORDER.map(k => CLASSES.find(c => c.k === k)).map(c =>
+  `<span><i class="sw" style="background:var(--${c.k})"></i>${c.lbl}</span>`).join('') +
+  `<span><i class="swline"></i>MAM framework zones</span>` +
+  `<span><i class="sw" style="background:repeating-linear-gradient(45deg,#8a8a8a 0 1.5px,transparent 1.5px 5px)"></i>March–May under 20% of annual rain</span>` +
+  `<span><i class="sw" style="background:var(--nodata)"></i>No data</span>`;
+const SH = D.asap.share, OFF = u => u && SH[u] != null && SH[u] < 20;
+
+// ----- projection -----
+const feats = D.zones.features;
+let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
+const eachPt = (g, f) => {
+  const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+  polys.forEach(p => p.forEach(ring => ring.forEach(f)));
+};
+feats.forEach(ft => eachPt(ft.geometry, ([x, y]) => { minx = Math.min(minx, x); maxx = Math.max(maxx, x); miny = Math.min(miny, y); maxy = Math.max(maxy, y); }));
+const kx = Math.cos((miny + maxy) / 2 * Math.PI / 180);
+const W = 520, S = W / ((maxx - minx) * kx), H = Math.round((maxy - miny) * S) + 4;
+const px = ([x, y]) => [((x - minx) * kx * S).toFixed(1), ((maxy - y) * S + 2).toFixed(1)];
+const pathOf = g => {
+  const polys = g.type === 'Polygon' ? [g.coordinates] : g.coordinates;
+  return polys.map(p => p.map(ring => 'M' + ring.map(px).join('L') + 'Z').join('')).join('');
+};
+feats.forEach(f => f._d = pathOf(f.geometry));
+const regPaths = D.regions.features.map(f => pathOf(f.geometry));
+const fwPath = pathOf(D.fw_outline);
+
+function drawMap(el, getRec, title, valText, kind) {
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title}"><defs><pattern id="hatch-${el.id}" patternUnits="userSpaceOnUse" width="5" height="5" patternTransform="rotate(45)"><rect width="1.3" height="5" fill="#8a8a8a"></rect></pattern></defs>`;
+  feats.forEach((f, i) => {
+    const rec = getRec(f);
+    const c = rec ? cls(rec) : null;
+    s += `<path class="zone" data-i="${i}" d="${f._d}" fill="${c ? `var(--${c.k})` : 'var(--nodata)'}"${OFF(f.properties.unit) ? ' fill-opacity="0.45"' : ''}></path>`;
+  });
+  feats.forEach(f => { if (OFF(f.properties.unit)) s += `<path class="offhatch" d="${f._d}" fill="url(#hatch-${el.id})"></path>`; });
+  regPaths.forEach(d => s += `<path class="regline" d="${d}"></path>`);
+  s += `<path class="fwline" d="${fwPath}" fill-rule="evenodd"></path>`;
+  s += '</svg>';
+  el.innerHTML = s;
+  el.querySelectorAll('.zone').forEach(p => {
+    p.addEventListener('mousemove', e => {
+      const f = feats[+p.dataset.i], pr = f.properties, rec = getRec(f);
+      const unitNote = pr.unit && pr.unit.toLowerCase() !== pr.name.toLowerCase() ? `<br><span style="color:var(--ink2)">ASAP unit: ${pr.unit}</span>` : '';
+      tip.innerHTML = `<b>${pr.name}</b>${pr.region}${pr.fw ? ' · MAM zone' : ''}${unitNote}<br>` +
+        `<i>${title}</i><br>` + (rec ? `${rpText(rec, kind)} (${valText(rec)})` : 'No data') +
+        (pr.unit && SH[pr.unit] != null ? `<br><span style="color:var(--ink2)">March–May = ${SH[pr.unit].toFixed(1)}% of annual rain</span>` : '');
+      tip.style.display = 'block';
+      tip.style.left = Math.min(e.clientX + 14, innerWidth - 270) + 'px';
+      tip.style.top = (e.clientY + 14) + 'px';
+    });
+    p.addEventListener('mouseleave', () => tip.style.display = 'none');
+  });
+}
+
+// ----- trend switch: 'raw' = as recorded, 'dt' = each zone's straight-line trend removed -----
+let MODE = 'dt';  // trend removed by default; #as-recorded opens the other view
+const A = D.asap;
+const T = k => A[MODE === 'dt' ? k + '_dt' : k] || {};
+const FWZ = D.fw_zones, FW = FWZ.map(z => z.unit), nFW = FW.length;
+const dry = (tab, t) => FW.filter(u => tab[u] && tab[u].rp >= t).length;
+const wet = (tab, t) => FW.filter(u => tab[u] && tab[u].rp <= -t).length;
+const recDry = tab => FW.filter(u => tab[u] && tab[u].rp > 0 && isRecord(tab[u])).length;
+const recWet = tab => FW.filter(u => tab[u] && tab[u].rp < 0 && isRecord(tab[u])).length;
+const dryNames = (tab, t) => FWZ.filter(z => tab[z.unit] && tab[z.unit].rp >= t).map(z => z.name);
+const listJoin = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+const zn = n => `${n} zone${n === 1 ? '' : 's'}`;
+const wetN = tab => FW.filter(u => tab[u] && tab[u].rp <= -5).length;
+const CK = k => MODE === 'dt' ? k + '_dt' : k;
+const cap1 = t => t[0].toUpperCase() + t.slice(1);
+// earlier years' count of zones at 1-in-5 or rarer on one side (each year ranked within the same record)
+const past = (k, side) => {
+  if (!D.counts[k]) return null;
+  const e = Object.entries(D.counts[k][side]).filter(([y]) => +y < 2026).map(([y, v]) => [+y, v]);
+  const s = e.map(x => x[1]).sort((a, b) => a - b), top = e.reduce((m, x) => x[1] > m[1] ? x : m);
+  const mid = s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
+  return {median: mid, year: top[0], max: top[1]};
+};
+
+// ----- map grid: one map per dataset -----
+const rainVal = r => r.v == null ? 'the line has fallen below half its 1991–2020 average, so no percentage' :
+  MODE === 'dt' ? `${r.v.toFixed(0)}% of the trend line’s 2026 value` : `${r.v.toFixed(0)}% of the 1991–2020 average`;
+const bioVal = r => MODE === 'dt' ? `z-score ${r.v >= 0 ? '+' : '−'}${Math.abs(r.v).toFixed(2)} from the trend line` : `z = ${r.v.toFixed(2)}`;
+const MAPS = [
+  {k: 'rain', title: 'Rain, CHIRPS', sub: 'March–May total, JRC ASAP. Ranked 1989–2026', val: rainVal},
+  {k: 'era5', title: 'Rain, ERA5', val: rainVal,
+   sub: 'March–May total, reanalysis. ' + (D.era5_gap && D.era5_gap.run_start && D.era5_gap.run_mean <= -5
+     ? `Since ${D.era5_gap.run_start}, lower than CHIRPS every year, each as a percentage of its own average (see Method). ` : '') + 'Ranked 1981–2026'},
+  {k: 'fpar_range', title: 'Biomass, rangeland', sub: 'FPAR z-score, April–May mean. Ranked 2001–2026', val: bioVal, kind: 'bio', alt: 'range'},
+  {k: 'fpar_crop', title: 'Biomass, cropland', sub: 'FPAR z-score, April–May mean. Ranked 2001–2026', val: bioVal, kind: 'bio', alt: 'crop'},
+].filter(m => Object.keys(A[m.k] || {}).length);  // a dataset not built yet gets no map
+
+function renderMaps() {
+  const grid = document.getElementById('mapgrid');
+  grid.innerHTML = '';
+  MAPS.forEach((m, i) => {
+    const tab = T(m.k), w = WORDS[m.kind || 'rain'];
+    const pd = past(CK(m.k), 'dry'), pw = past(CK(m.k), 'wet');
+    const ctx = p => p ? `. Earlier years: median ${p.median}, highest ${p.max} in ${p.year}` : '';
+    const lead = t => MODE === 'dt' ? `Relative to trend, ${t}` : cap1(t);
+    const count = `${lead(w[2])} at 1-in-5 or rarer: <b>${dry(tab, 5)}</b> of ${nFW} zones (${recDry(tab)} ${w[0]} on record)${ctx(pd)}<br>` +
+      `${lead(w[3])} at 1-in-5 or rarer: <b>${wet(tab, 5)}</b> (${recWet(tab)} ${w[1]} on record)${ctx(pw)}`;
+    let sub = m.sub;
+    if (m.alt) {
+      const b = D.bio_alt[MODE][m.alt];
+      sub += `. With May–June instead: ${b.high} high and ${b.low} low at 1-in-5 or rarer`;
+    }
+    grid.insertAdjacentHTML('beforeend', `<div class="card"><h3>${m.title}</h3><p class="msub">${sub}</p><p class="mcount">${count}</p><div id="gmap-${i}"></div></div>`);
+    drawMap(document.getElementById(`gmap-${i}`), f => tab[f.properties.unit], m.title + (MODE === 'dt' ? ', trend removed' : ''), m.val, m.kind);
+  });
+  grid.insertAdjacentHTML('beforeend', `<div class="card"><h3>Key</h3><div class="legend">${legendHTML}</div></div>`);
+}
+
+// ----- summary, for the view shown -----
+function renderSummary() {
+  const dt = MODE === 'dt';
+  const R = T('rain'), FR = T('fpar_range'), FC = T('fpar_crop');
+  const dn = dryNames(R, 5);
+  const SP = D.split, MAR = SP[dt ? 'mar_dt' : 'mar'], AM = SP[dt ? 'am_dt' : 'am'];
+  const amBelow = FW.filter(u => AM[u] && AM[u].v != null && AM[u].v < 100).length;
+  const marRec = FW.filter(u => MAR[u] && MAR[u].rp < 0 && isRecord(MAR[u])).length;
+  let s = `${dt ? 'With each zone’s straight-line trend removed (the default view; switch below)' : 'As recorded'}, March–May rain in the ${nFW} MAM framework zones was ` +
+    `wet at 1-in-5 years or rarer in ${zn(wet(R, 5))} and dry at 1-in-5 or rarer in ${zn(dn.length)}` + (dn.length && dn.length <= 6 ? ` (${listJoin(dn)})` : '') +
+    `, from CHIRPS.`;
+  s += ` March had ${D.mar_share.y2026}% of the 2026 March–May rain, against ${D.mar_share.clim}% in 1991–2020 (median over the zones). ` +
+    `March was wet at 1-in-5 or rarer in ${zn(wet(MAR, 5))} (${marRec} the wettest March on record${dt ? ' relative to trend' : ''}), while April–May was dry at 1-in-5 or rarer in ${zn(dry(AM, 5))} ` +
+    `and ${dt ? 'below the trend line' : 'below average'} in ${amBelow}.`;
+  const ph = k => past(CK(k), 'wet');
+  const most = [['fpar_range', FR], ['fpar_crop', FC]].every(([k, t]) => ph(k) && wet(t, 5) > ph(k).max);
+  const b = D.bio_alt[MODE];
+  s += ` April–May biomass was high at 1-in-5 or rarer in ${zn(wet(FR, 5))} (rangeland) and ${zn(wet(FC, 5))} (cropland)` +
+    (most ? ', more than in any earlier year since 2001' : '') +
+    `; one month later, in May–June, the counts are ${b.range.high} and ${b.crop.high}.`;
+  document.getElementById('summary').textContent = s;
+  document.getElementById('gridcap').textContent =
+    `Return period = how often a season this dry (red) or this wet (blue) occurs, from the zone's own record. For biomass, red is low and blue is high. ` +
+    `Hatched zones get under 20% of their annual rain in March–May. ` +
+    `The boundaries are the 2025 COD zones; the framework list uses 2021 boundaries.`;
+}
+
+// ----- method fill-ins -----
+(function () {
+  document.querySelectorAll('.nfw').forEach(e => e.textContent = nFW);
+  const b = D.bio_alt;
+  document.getElementById('bioalt').textContent =
+    `${b.dt.range.high} (rangeland) and ${b.dt.crop.high} (cropland) zones are high at 1-in-5 or rarer with the trend removed, against ` +
+    `${wetN(D.asap.fpar_range_dt)} and ${wetN(D.asap.fpar_crop_dt)} with April–May; as recorded, ${b.raw.range.high} and ${b.raw.crop.high} against ` +
+    `${wetN(D.asap.fpar_range)} and ${wetN(D.asap.fpar_crop)}. On the low side the two windows give about the same counts (${b.dt.range.low} and ${b.dt.crop.low} with May–June, trend removed)`;
+  const off = FWZ.filter(z => OFF(z.unit)).map(z => `${z.name} (${SH[z.unit].toFixed(1)}%)`);
+  document.getElementById('offzones').textContent = off.length
+    ? `Framework zones below 20%: ${listJoin(off)}. Their main rains come in June–September.` : 'No framework zone is below 20%.';
+  const g = D.era5_gap || {};
+  const sgn = v => `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`;
+  document.getElementById('era5gap').textContent = g.run_start == null ? '' :
+    `With each dataset as a percentage of its own 1991–2020 average, ERA5 has been below CHIRPS every year since ${g.run_start}, by ${Math.abs(g.run_mean).toFixed(1)} points ` +
+    `on average over the MAM zones${g.min_before == null ? '' : `; the lowest five-year average before then was ${sgn(g.min_before)}`}. In 2026 the median zone is ${sgn(g.y2026_median)} points, with ERA5 lower in ` +
+    `${g.y2026_neg} of ${g.n} zones. In millimetres ERA5 is wetter than CHIRPS here (1991–2020 averages of ${g.mm_clim.era5} and ${g.mm_clim.chirps} mm).`;
+})();
+
+// ----- switch -----
+const MODENOTE = {
+  raw: 'Each year ranked as recorded.',
+  dt: 'A straight-line trend per zone, fitted to the years before 2026, is removed before ranking.',
+};
+function render() {
+  document.getElementById('modenote').textContent = MODENOTE[MODE];
+  document.querySelectorAll('.modebar .seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === MODE));
+  renderSummary(); renderMaps();
+}
+// the page opens with the trend removed; a link ending in #as-recorded opens the other view
+const modeFromHash = () => location.hash === '#as-recorded' ? 'raw' : 'dt';
+MODE = modeFromHash();
+document.querySelectorAll('.modebar .seg button').forEach(b => b.addEventListener('click', () => {
+  MODE = b.dataset.mode;
+  history.replaceState(null, '', MODE === 'raw' ? '#as-recorded' : location.pathname + location.search);
+  render();
+}));
+window.addEventListener('hashchange', () => { MODE = modeFromHash(); render(); });
+render();
+</script>
+</body>
+</html>

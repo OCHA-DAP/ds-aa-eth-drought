@@ -8,8 +8,9 @@ which publishes this directory as-is on every push to `main` that touches `pages
 - `jjas-2026/` — June–September 2026 season check. A self-contained HTML page with its data
   inlined.
 - `ond-2026/` — October–December 2026 season check, same format.
+- `mam-2026/` — March–May 2026 season check: the return-period maps only, same format.
 
-Both pages are built by the scripts in `exploration/season_checks_2026/`.
+All three pages are built by the scripts in `exploration/season_checks_2026/`.
 
 ## Adding a page
 

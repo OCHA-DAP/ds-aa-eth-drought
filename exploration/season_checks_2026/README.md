@@ -1,7 +1,8 @@
-# 2026 season checks (JJAS and OND)
+# 2026 season checks (MAM, JJAS and OND)
 
-Scripts that build the two season-check pages on the Pages site:
+Scripts that build the three season-check pages on the Pages site:
 
+- <https://ocha-dap.github.io/ds-aa-eth-drought/mam-2026/>: March–May 2026
 - <https://ocha-dap.github.io/ds-aa-eth-drought/jjas-2026/>: June–September 2026
 - <https://ocha-dap.github.io/ds-aa-eth-drought/ond-2026/>: October–December 2026
 
@@ -57,3 +58,20 @@ The scripts expect this layout: `jjas/page/data.json`, `jjas/products.json`, `jj
 The page has one return-period map per dataset: CHIRPS (JRC ASAP), ERA5, rangeland and cropland biomass, and the FAO crop stress index. A switch shows every figure either as recorded or with each zone's straight-line trend removed (fitted to the years before 2026, so the dry year does not pull the line; distances from the line are divided by their expected spread before ranking, the standard regression correction). The crop stress index stays as recorded, because a straight line through a share of cropland that is 0% in many years goes below 0%. The page opens with the trend removed; a link ending in `#as-recorded` opens the other view. Zones where 2026 is the driest (or lowest) value in that dataset's record get their own class. The map headers lead with the count of zones at 1-in-5 or rarer, because the record counts change with the copy of the data (see the page's Method section).
 
 `jjas_checks.py` covers GPCC gauge counts, rain against biomass by region, and the biomass window.
+
+## MAM page
+
+The MAM page has the return-period maps only: CHIRPS (JRC ASAP), ERA5, and rangeland and cropland
+biomass, with the same trend switch, classes and record class as the JJAS page. The return-period
+and trend functions in `mam_build_page_data.py` are copies of the JJAS ones. Rain is the March–May
+total (nine dekads); biomass is the April–May mean FPAR z-score, and the page's Method gives the
+May–June count for comparison. There is no crop stress map (FAO ASIS has no March–May reading at
+region level; see the page's Method).
+
+Framework MAM zone list: `ds-aa-eth-drought/exploration/Ethiopia MAM zones.csv` (dev blob, `projects` container).
+
+The scripts expect this layout: `mam/page/data.json`, `mam/era5_units.json`.
+
+1. `mam_build_page_data.py <dl> <mam_zones.csv> mam/page/data.json` (first run: for the zone outlines).
+2. `mam_era5_units.py mam/page/data.json mam/era5_units.json` (as `jjas_era5_units.py`: `--with ocha-stratus --with 'sqlalchemy<2.1' --with rioxarray --with shapely --python 3.12`).
+3. `mam_build_page_data.py` again, so `era5_units.json` is included, then inline into `mam_template.html`.

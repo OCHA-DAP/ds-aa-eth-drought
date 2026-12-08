@@ -28,7 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Check the site is complete
-        run: test -f pages/index.html && test -f pages/jjas-2026/index.html && test -f pages/ond-2026/index.html
+        run: test -f pages/index.html && test -f pages/jjas-2026/index.html && test -f pages/ond-2026/index.html && test -f pages/mam-2026/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
