@@ -2,7 +2,10 @@
 
 Usage: python jjas_build_page_data.py <dl_dir> <jjas_zones_csv> <out_json>
 Inputs in <dl_dir>: asap_rain_range.csv, asap_zfpar_range.csv, asap_zfpar_crop.csv,
-rain.csv (WFP CHIRPS), fao_asi_s1.csv, cod/eth_admin2.geojson, cod/eth_admin1.geojson
+rain.csv (WFP CHIRPS), fao_asi_s1.csv, asi_annual_s1.csv (FAO's annual summary, for its regional weights),
+asap_units_gaul2.csv (attribute table of ASAP's gaul2_asap_v06 units: cropland and rangeland km² per unit),
+cod/eth_admin2.geojson, cod/eth_admin1.geojson
+Also reads jjas_impact_events.json next to this script (CERF allocations and EM-DAT records tied to a JJAS season).
 <jjas_zones_csv>: framework JJAS zone list (COD v03 pcodes + names), from the dev blob.
 """
 
@@ -185,6 +188,7 @@ ASI_REGION = {"Tigray": "Tigray", "Contested": "Tigray", "Afar": "Afar", "Amhara
               "Benishangul-Gumuz": "Benishangul-Gumuz", "Gambela": "Gambela", "Central Ethiopia": "SNNPR",
               "South Ethiopia": "SNNPR", "Sidama": "SNNPR", "South West Ethiopia": "SNNPR"}
 feats = []
+UNIT_KM2 = {}  # area of the 2025 zones that map to each unit: the weights for the area means below
 for f in g["features"]:
     p = f["properties"]
     name, reg = p["adm2_name"], p["adm1_name"]
@@ -193,7 +197,10 @@ for f in g["features"]:
         unit = "Sidama"
     if unit is None and reg != "Sidama":
         unit = lower.get(name.lower())
-    geom = shape(f["geometry"]).simplify(0.02, preserve_topology=True)
+    full = shape(f["geometry"])
+    if unit:
+        UNIT_KM2[unit] = UNIT_KM2.get(unit, 0) + full.area * np.cos(np.radians(full.centroid.y)) * 111.32 ** 2
+    geom = full.simplify(0.02, preserve_topology=True)
     feats.append(dict(type="Feature", geometry=mapping(geom),
                       properties=dict(name=name, region=reg, unit=unit, fw=unit in JJAS_UNITS,
                                       asi_region=ASI_REGION.get(reg))))
@@ -282,6 +289,112 @@ for prov in ["Tigray", "Afar", "Amhara", "Oromia", "SNNPR", "Beneshangul Gumu", 
                     # more stress = the "dry" side, so rank the negated index
                     rp=signed_rp(-col.loc[: YEAR - 1].values, -v)[0]))
 
+
+# ---------- every year, averaged over the JJAS framework zones (the time-series panels) ----------
+def year_rps(vals):
+    """Signed return period of every year within the whole record (YEAR included), ranked as signed_rp ranks YEAR."""
+    v = np.asarray(vals, float); n = len(v); med = np.median(v)
+    return [round((n + 1) / (v <= x).sum(), 1) if x <= med else -round((n + 1) / (v >= x).sum(), 1) for x in v], n
+
+
+def level_with(vals, years):
+    """Years whose ranking value is within 2% of the series' spread of YEAR's: level with it, whatever the rank says."""
+    v = np.asarray(vals, float); tol = 0.02 * v.std()
+    return [int(y) for y, x in zip(years, v) if y != YEAR and abs(x - v[-1]) <= tol]
+
+
+def panel(s, kind):
+    """s: area mean by year, through YEAR. Per year: the value (v), the bar (b: rain as % above or below the 1991-2020
+    mean, biomass as the z-score, crop stress as % of cropland) and its signed RP within the whole record (rp). Rain and
+    biomass also get the trend-removed bar (bd: rain as % above or below the line's value that year, biomass as the
+    distance from the line) and RP (rpd), ranked on the scaled departures as for the maps (line fitted to the years
+    before YEAR)."""
+    s = s.dropna().sort_index()
+    assert s.index.max() == YEAR, (kind, s.index.max())
+    rp, n = year_rps(-s if kind == "asi" else s)  # crop stress: more stress is the dry side
+    lvl = level_with(s.values, s.index)
+    bar = 100 * s / s.loc[CLIM].mean() - 100 if kind == "rain" else s
+    rows = [dict(y=int(y), v=round(float(x), 2), b=round(float(b_), 1 if kind == "rain" else 2), rp=r)
+            for (y, x), b_, r in zip(s.items(), bar, rp)]
+    out = dict(n=n, first=int(s.index.min()), rows=rows, level=lvl)
+    if kind != "asi":  # crop stress stays as recorded (see the ASI note above)
+        hist = s.loc[: YEAR - 1]
+        sc, k_new, f26, slope = line_departures(hist.index.values, hist.values, YEAR)
+        fit = f26 + slope * (s.index.values - YEAR)
+        if kind == "rain":
+            assert fit.min() > 0.5 * s.loc[CLIM].mean()
+        dep = np.append(sc, (s[YEAR] - f26) / k_new)
+        rpd, _ = year_rps(dep)
+        out["level_dt"] = level_with(dep, s.index)
+        bd = 100 * s / fit - 100 if kind == "rain" else s - fit
+        for row, b_, r in zip(rows, bd, rpd):
+            row.update(bd=round(float(b_), 1 if kind == "rain" else 2), rpd=r)
+        out.update(slope10=round(float(10 * slope), 2), fit26=round(float(f26), 2))
+    return out
+
+
+def area_mean(wide, start_year, km2):
+    """Mean over the framework units weighted by km2 (unit -> area); a year needs units holding 95% of that area."""
+    w = wide.loc[[u for u in JJAS_UNITS if u in wide.index and km2.get(u, 0) > 0], start_year:YEAR]
+    wt = pd.Series({u: km2[u] for u in w.index})
+    have = w.notna().mul(wt, axis=0).sum()
+    return (w.mul(wt, axis=0).sum() / have).where(have >= 0.95 * sum(km2.get(u, 0) for u in JJAS_UNITS))
+
+
+# biomass panels: weighted by the cropland or rangeland area ASAP itself counts in each unit (its masks), so that
+# units with little cropland don't drive the cropland mean
+ua = pd.read_csv(dl / "asap_units_gaul2.csv").set_index("asap2_id")
+id2name = ra.drop_duplicates("region_id").set_index("region_id").region_name
+assert set(id2name.index) <= set(ua.index), set(id2name.index) - set(ua.index)
+CROP_KM2 = {id2name[i]: float(ua.loc[i, "km2_crop"]) for i in id2name.index}
+RANGE_KM2 = {id2name[i]: float(ua.loc[i, "km2_range"]) for i in id2name.index}
+
+
+# FAO's national ASI is a fixed weighted mean of its regions (cropland shares); recover the weights from FAO's annual
+# summary and use them for the regions the JJAS zones lie in
+aa = pd.read_csv(dl / "asi_annual_s1.csv").pivot_table(index="YEAR", columns="PROVINCE", values="DATA")
+nat = aa.pop("ALL")
+coef = np.linalg.lstsq(aa.values, nat.values, rcond=None)[0]
+assert np.abs(aa.values @ coef - nat.values).max() < 0.05 and coef.min() > -0.005, coef
+ASI_W = {p: max(float(c), 0) for p, c in zip(aa.columns, coef)
+         if p in ["Tigray", "Afar", "Amhara", "Oromia", "SNNPR", "Beneshangul Gumu", "Gambela"]}
+asi_mean = x[list(ASI_W)].dropna().mul(pd.Series(ASI_W)).sum(axis=1) / sum(ASI_W.values())
+
+
+def asi_rank_at(md):
+    xd = a[a.Date.dt.strftime("%m-%d") == md].pivot_table(index=a.Date.dt.year, columns="Province", values="Data")
+    m_ = xd[list(ASI_W)].dropna().mul(pd.Series(ASI_W)).sum(axis=1) / sum(ASI_W.values())
+    return dict(rank=int((m_ >= m_[YEAR]).sum()), n=int(len(m_)), v=round(float(m_[YEAR]), 1))
+
+
+ASI_BY_DEKAD = {md: asi_rank_at(md) for md in ["09-21", "10-21", latest.strftime("%m-%d")]}
+
+TS = dict(
+    chirps=panel(yr, "rain"),
+    **({"era5": panel(area_mean(E5_WIDE, 1981, UNIT_KM2), "rain")} if E5_WIDE is not None else {}),
+    fpar_range=panel(area_mean(FR_WIDE, 2001, RANGE_KM2), "bio"),
+    fpar_crop=panel(area_mean(FC_WIDE, 2001, CROP_KM2), "bio"),
+    asi=panel(asi_mean, "asi"),
+    asi_weights={k.replace("Beneshangul Gumu", "Benishangul-Gumuz"): round(v / sum(ASI_W.values()), 3)
+                 for k, v in sorted(ASI_W.items(), key=lambda kv: -kv[1])},
+    asi_dekad=latest.strftime("%d %B").lstrip("0"),
+    asi_by_dekad=ASI_BY_DEKAD,
+    bio_km2=dict(crop=round(sum(CROP_KM2.get(u, 0) for u in JJAS_UNITS)), range=round(sum(RANGE_KM2.get(u, 0) for u in JJAS_UNITS)),
+                 total=round(sum(float(ua.loc[i, 'km2_tot']) for i in id2name.index if id2name[i] in JJAS_UNITS))),
+)
+assert TS["chirps"]["rows"][-1]["rp"] == chirps["rp"] and TS["chirps"]["rows"][-1]["rpd"] == chirps["dt"]["rp"]
+
+
+def r_with_chirps(k, f):
+    a_ = pd.Series({r["y"]: r[f] for r in TS[k]["rows"]}); c_ = pd.Series({r["y"]: r[f] for r in TS["chirps"]["rows"]})
+    return round(float(a_.corr(c_.reindex(a_.index))), 2)
+
+
+# how far each biomass panel follows CHIRPS rain, year to year (both views)
+TS["r_chirps"] = {k: {f: r_with_chirps(k, f) for f in ("b", "bd")} for k in ("fpar_range", "fpar_crop")}
+ev_path = Path(__file__).parent / "jjas_impact_events.json"
+EVENTS = json.load(open(ev_path)) if ev_path.exists() else None
+
 out = dict(
     asap=dict(rain=rain, fpar_range=fpar_r, fpar_crop=fpar_c, share=share, era5=era5,
               rain_dt=rain_dt, fpar_range_dt=fpar_r_dt, fpar_crop_dt=fpar_c_dt, era5_dt=era5_dt),
@@ -291,6 +404,8 @@ out = dict(
     zones=roundgeo(dict(type="FeatureCollection", features=feats)),
     regions=roundgeo(dict(type="FeatureCollection", features=adm1_feats)),
     chirps=chirps,
+    ts=TS,
+    events=EVENTS,
     asi=dict(rows=asi, date=str(latest.date()), prev_date=str(prev.date())),
     counts=dict(rain=yearly_counts(JJ_WIDE, 1989, JJAS_UNITS), fpar_range=yearly_counts(FR_WIDE, 2001, JJAS_UNITS),
                 fpar_crop=yearly_counts(FC_WIDE, 2001, JJAS_UNITS),
